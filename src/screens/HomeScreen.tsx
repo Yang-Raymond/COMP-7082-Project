@@ -2,7 +2,7 @@
 // Every listed route gets a pin at its start. Tapping a pin or a card selects the route (draws it and zooms to fit).
 // The selected card expands to show Distance, Time to beat and a Start button; tapping it again collapses it.
 // The list has your own routes (from this phone) plus routes shared with you by the server (public + friends').
-// Above the cards is a "Live now" strip showing who is racing you at the moment.
+// Above the cards is a "Challenged you" section showing who recently raced your routes.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,16 +13,17 @@ import AvatarStack from '../components/AvatarStack';
 import BottomSheet from '../components/BottomSheet';
 import ChallengeCard from '../components/ChallengeCard';
 import GhostMap from '../components/GhostMap';
-import LiveStrip from '../components/LiveStrip';
 import LocationButton from '../components/LocationButton';
+import RecentChallenges from '../components/RecentChallenges';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { Challenges } from '../hooks/useChallenges';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
-import { useLiveChallengers } from '../hooks/useLiveChallengers';
+import { useRecentChallenges } from '../hooks/useRecentChallenges';
 import { showNotice } from '../services/dialog';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
-import { archiveRoute } from '../services/serverRoutes';
+import type { RecentChallenge } from '../services/recentChallenges';
+import { archiveRoute, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { GhostMapHandle } from '../types/map';
 import { SavedRoute } from '../types/route';
@@ -59,7 +60,7 @@ export default function HomeScreen({ onRace, challenges, onAddFriends, onRecord 
   const mapRef = useRef<GhostMapHandle>(null);
   const { user } = useAuthContext();
   const { shared, info, infoOf } = challenges;
-  const live = useLiveChallengers();
+  const recent = useRecentChallenges(user?.id);
   const [routes, setRoutes] = useState<SavedRoute[]>([]); // saved on this phone
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -160,6 +161,19 @@ export default function HomeScreen({ onRace, challenges, onAddFriends, onRecord 
     setRoutes(await getRoutes());
   };
 
+  /** "0.6 km" from a live fix to the start of a route someone raced. */
+  const awayOfChallenge = (c: RecentChallenge) =>
+    isLive && position ? formatDistance(haversineDistance(position, { lat: c.startLat, lng: c.startLng })) : null;
+
+  /** Start on a "challenged you" card: load the route from the server (its ghost is the fastest run) and race it. */
+  const startChallenge = async (c: RecentChallenge) => {
+    try {
+      onRace(await fetchRoute(c.routeId));
+    } catch (e) {
+      showNotice('Challenge', cleanError(e, "Couldn't load that route."));
+    }
+  };
+
   // Every route I can see, for the search screen to look through
   const allRoutes = useMemo(() => [...routes.filter((r) => r.ownerId === user?.id), ...shared], [routes, shared, user?.id]);
 
@@ -223,7 +237,12 @@ export default function HomeScreen({ onRace, challenges, onAddFriends, onRecord 
     emptyUI
   ) : (
     <>
-      <LiveStrip challengers={live} />
+      <RecentChallenges
+        items={recent}
+        awayOf={awayOfChallenge}
+        onStart={startChallenge}
+        onBoard={(c) => setBoard({ id: c.routeId, name: c.routeName })}
+      />
       {visible.length === 0 ? (
         <Text style={s.empty}>No routes match your search.</Text>
       ) : (
