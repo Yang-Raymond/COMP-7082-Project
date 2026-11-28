@@ -9,8 +9,10 @@ permissions:
 
 jobs:
   unit-tests:
-    name: Unit tests
+    name: Tests
     runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgres://ghostracer:ghostracer@127.0.0.1:5433/ghostracer_test
 
     steps:
       - name: Check out repository
@@ -20,6 +22,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+
+      - name: Start isolated PostGIS test database
+        run: |
+          docker compose up -d --build --wait db
+          docker compose exec -T db createdb -U ghostracer ghostracer_test
 
       - name: Install server dependencies
         run: npm ci --prefix server
