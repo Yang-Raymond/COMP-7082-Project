@@ -21,6 +21,7 @@ if (!JWT_SECRET) {
 }
 
 const app = express();
+export { app };
 app.set("trust proxy", 1);
 const port = Number(process.env.PORT) || 4000;
 
@@ -274,6 +275,8 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   res.status(500).json({ error: "Server error." });
 });
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`Server is running on port ${port}`);
-});
+if (process.env.NODE_ENV !== "test") {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Server is running on port ${port}`);
+  });
+}

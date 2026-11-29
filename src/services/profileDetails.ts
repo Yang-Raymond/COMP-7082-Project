@@ -16,3 +16,7 @@ export async function getProfileDetails(userId: number): Promise<ProfileDetails>
 export async function saveProfileDetails(userId: number, details: ProfileDetails): Promise<void> {
   await AsyncStorage.setItem(key(userId), JSON.stringify(details));
 }
+
+export async function removeProfileDetails(userId: number): Promise<void> {
+  await AsyncStorage.removeItem(key(userId));
+}

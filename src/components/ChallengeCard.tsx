@@ -2,6 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAuthContext } from '../auth';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { Info } from '../hooks/useSharedRoutes';
 import { formatKm, formatMinSec, timeAgo } from '../services/format';
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function ChallengeCard({ route: r, mine, info, away, expanded, onPress, onStart, onBoard, onDelete }: Props) {
+  const { user } = useAuthContext();
   const activity = (r.activity ?? 'run') === 'bike' ? 'Bike' : 'Run';
   const byFriend = !mine && !!info?.byFriend && !!info.creator;
   const title = byFriend ? `${info!.creator} challenged you` : r.name;
@@ -36,10 +38,15 @@ export default function ChallengeCard({ route: r, mine, info, away, expanded, on
     .filter(Boolean)
     .join(' · ');
 
+  // The avatar is the person behind the challenge, not the route: you for your own routes, otherwise whoever
+  // made it. The route name is only a last resort when the creator isn't known.
+  const owner = mine ? user?.username : info?.creator;
+  const photo = mine && user ? peekProfilePhoto(user.id) : null;
+
   return (
     <Pressable style={[s.card, expanded && s.cardOn]} onPress={onPress}>
       <View style={s.head}>
-        <Avatar name={byFriend ? info!.creator : r.name} size={40} />
+        <Avatar name={owner ?? r.name} size={40} photo={photo} />
         <View style={{ flex: 1 }}>
           <Text style={s.title} numberOfLines={1}>{title}</Text>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>

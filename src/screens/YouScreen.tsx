@@ -1,6 +1,6 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen, signOut, useAuthContext } from '../auth';
 import EditProfileModal from '../components/EditProfileModal';
@@ -8,12 +8,12 @@ import PopoverMenu, { Anchor, MenuItem, ViewRef, measureAnchor } from '../compon
 import ProfileHeader from '../components/ProfileHeader';
 import RouteSketch from '../components/RouteSketch';
 import { colors } from '../constants/ghostTheme';
-import { changeUsername } from '../services/account';
+import { changeUsername, deleteAccount } from '../services/account';
 import { confirmAction, showNotice } from '../services/dialog';
 import { formatDateTime, formatKm, formatMinSec } from '../services/format';
 import { getFriends } from '../services/friends';
 import { getPinnedIds, savePinnedIds } from '../services/pins';
-import { getProfileDetails, ProfileDetails, saveProfileDetails } from '../services/profileDetails';
+import { getProfileDetails, ProfileDetails, removeProfileDetails, saveProfileDetails } from '../services/profileDetails';
 import {
   getProfilePhoto,
   peekProfilePhoto,
@@ -22,7 +22,7 @@ import {
   removeProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged } from '../services/routeSync';
-import { getRoutes } from '../services/storage';
+import { clearLastLocation, deleteRoutesForUser, getRoutes } from '../services/storage';
 import { SavedRoute } from '../types/route';
 
 type Section = 'pinned' | 'activities';
@@ -39,6 +39,9 @@ export default function YouScreen() {
   const [picking, setPicking] = useState(false);
   const [settings, setSettings] = useState<Anchor | null>(null);
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   // Remembers whose details these are, so a different account signing in never sees the last one's
   const [details, setDetails] = useState<({ userId: number } & ProfileDetails) | null>(null);
   // Remembers whose photo it is, so a different account signing in never sees the last one's
@@ -108,6 +111,34 @@ export default function YouScreen() {
     if (newUsername !== user.username) await changeUsername(newUsername);
     await saveProfileDetails(user.id, d);
     setDetails({ userId: user.id, ...d });
+  };
+
+  const removeAccount = async () => {
+    if (deletingAccount) return;
+    const deletedUserId = user.id;
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount();
+
+      // The server has deleted the account. Clear this account's cached profile and route data too.
+      const removedRouteIds = await deleteRoutesForUser(deletedUserId).catch(() => [] as string[]);
+      await Promise.allSettled([
+        removeProfileDetails(deletedUserId),
+        removeProfilePhoto(deletedUserId),
+        clearLastLocation(),
+      ]);
+      if (removedRouteIds.length) {
+        const currentPins = await getPinnedIds().catch(() => [] as string[]);
+        await savePinnedIds(currentPins.filter((id) => !removedRouteIds.includes(id))).catch(() => {});
+      }
+
+      setConfirmingDelete(false);
+      await signOut();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "Couldn't delete your account. Try again.");
+    }
+    setDeletingAccount(false);
   };
 
   const choosePhoto = async () => {
@@ -270,7 +301,47 @@ export default function YouScreen() {
         username={user.username}
         onClose={() => setEditing(false)}
         onSave={saveProfile}
+        onDeleteAccount={() => {
+          setEditing(false);
+          setDeleteError(null);
+          setConfirmingDelete(true);
+        }}
       />
+
+      <Modal
+        visible={confirmingDelete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !deletingAccount && setConfirmingDelete(false)}
+      >
+        <View style={s.deleteBackdrop}>
+          <View style={s.deleteCard} accessibilityRole="alert">
+            <Text style={s.deleteTitle}>Delete account?</Text>
+            <Text style={s.deleteMessage}>
+              This is permanent. Your account, uploaded routes, race results, and friend connections will be deleted. Account-linked routes saved on this device will also be removed.
+            </Text>
+            {deleteError && <Text style={s.deleteError}>{deleteError}</Text>}
+            <View style={s.deleteActions}>
+              <Pressable
+                style={[s.deleteAction, s.cancelDeleteButton]}
+                onPress={() => setConfirmingDelete(false)}
+                disabled={deletingAccount}
+                accessibilityRole="button"
+              >
+                <Text style={s.cancelDeleteText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[s.deleteAction, s.confirmDeleteButton, deletingAccount && { opacity: 0.6 }]}
+                onPress={removeAccount}
+                disabled={deletingAccount}
+                accessibilityRole="button"
+              >
+                <Text style={s.confirmDeleteText}>{deletingAccount ? 'Deleting…' : 'Delete'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -348,6 +419,17 @@ const s = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: 16, paddingHorizontal: 14, marginTop: 24 },
   btn: { flex: 1, height: 42, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '600' },
+  deleteBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 24 },
+  deleteCard: { backgroundColor: colors.bg, borderRadius: 18, padding: 22, gap: 14 },
+  deleteTitle: { color: colors.primary, fontSize: 20, fontWeight: '800' },
+  deleteMessage: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  deleteError: { color: colors.behind, fontSize: 13 },
+  deleteActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+  deleteAction: { minWidth: 96, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  cancelDeleteButton: { backgroundColor: colors.fieldBg, borderWidth: 1, borderColor: colors.border },
+  cancelDeleteText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
+  confirmDeleteButton: { backgroundColor: colors.behind },
+  confirmDeleteText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   tabs: { flexDirection: 'row', marginTop: 22, borderBottomWidth: 1, borderBottomColor: colors.border },
   tab: { flex: 1, alignItems: 'center', gap: 8, paddingTop: 6 },
   underline: { width: 32, height: 2, borderRadius: 1 },
