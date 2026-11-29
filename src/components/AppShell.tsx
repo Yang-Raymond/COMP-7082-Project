@@ -116,7 +116,7 @@ function Shell() {
     if (t === 'challenges') challenges.reload();
   };
 
-  // Leaving a race returns to the challenge list and refreshes the challenges so the raced one moves to Finished.
+  // Cancelling before the race starts goes back to the challenge list and refreshes the challenges.
   const exitRace = () => {
     setRaceRoute(null);
     setDetail(null);
@@ -143,7 +143,7 @@ function Shell() {
 
   let content: React.ReactNode;
   if (raceRoute) {
-    content = <RaceScreen route={raceRoute} rec={rec} onExit={exitRace} />;
+    content = <RaceScreen route={raceRoute} rec={rec} onExit={exitRace} onDone={() => changeTab('challenges')} onRunSaved={challenges.reload} />;
   } else if (activeTab === 'home') {
     content = (
       <HomeScreen

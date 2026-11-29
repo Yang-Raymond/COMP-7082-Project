@@ -2,12 +2,12 @@
 // ahead/behind, off-route and GPS-lost banners, a progress track (user vs every ghost), a big timer, three stats
 // (Distance, Pace, To go) and Stop / Pause controls. The race starts automatically with a full-screen 3-2-1
 // countdown once the user is within 5m of the starting point. Every whole km shows a 5 s ahead/behind banner. While racing, an
-// off-route check and a GPS-signal check end the race if the user stays
-// off the route or the signal is lost, and Stop ends it on demand. All three discard the run and show a
-// "Race ended" card. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
-// of it. Reaching the route's finish ends the race too, showing a
-// result card with both times and the winner. A finished race on a route that is on the server is sent there,
-// and the card shows the user's rank on that route's leaderboard.
+// off-route check and a GPS-signal check end the race if the user stays off the route or the signal is lost,
+// and Stop ends it on demand. These discard the run and show the "Run terminated" result screen. Pausing
+// remembers the spot and Resume stays disabled until the user is back within 5 m of it. Reaching the route's
+// finish ends the race too, showing the "You beat <name>!" / "Nice try" result screen with
+// both times and a snapshot of the user's path. A finished race on a route that is on the server is sent there
+// silently in the background. The result's X calls onDone; Cancel before the start calls onExit; onRunSaved fires once the background send succeeds.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuthContext } from '../auth';
@@ -20,7 +20,7 @@ import RaceProgressBar from '../components/activity/RaceProgressBar';
 import StatusBanner from '../components/activity/StatusBanner';
 import GhostMap from '../components/GhostMap';
 import LocationButton from '../components/LocationButton';
-import { colors, shadow } from '../constants/ghostTheme';
+import { colors } from '../constants/ghostTheme';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useGhostRace } from '../hooks/useGhostRace';
 import { useGhosts } from '../hooks/useGhosts';
@@ -33,43 +33,45 @@ import { useResumeGate } from '../hooks/useResumeGate';
 import { useRouteRecorder } from '../hooks/useRouteRecorder';
 import { formatDistance } from '../services/distance';
 import { formatClock, formatKm, formatMinSec, formatPace } from '../services/format';
-import { cleanError } from '../services/friends';
-import { RunResult, submitRun } from '../services/leaderboard';
+import { submitRun } from '../services/leaderboard';
 import type { GhostMapHandle } from '../types/map';
 import { SavedRoute } from '../types/route';
-import LeaderboardScreen from './LeaderboardScreen';
+import RaceResultScreen, { type RaceResult } from './RaceResultScreen';
 
 /** Why a race was discarded without a result. */
 type EndedKind = 'offRoute' | 'gpsLost' | 'stopped';
 
-/** How a race ended: discarded, or reaching the finish with both times (ms). */
-type RaceOutcome = { kind: EndedKind } | { kind: 'finished'; userMs: number; ghostMs: number };
+/** Snapshot of the user's run taken when the race ends. */
+interface RunSnapshot {
+  path: { lat: number; lng: number }[];
+  distanceM: number;
+  elevationGainM: number;
+}
 
-/** Second line of the "Race ended" card for each discard reason. */
-const ENDED_REASON: Record<EndedKind, string> = {
-  offRoute: 'You went off route.',
-  gpsLost: 'GPS signal lost.',
-  stopped: 'You stopped the race.',
-};
+/** What the result screen shows: the outcome plus the snapshot of the run. */
+interface RaceEnd {
+  result: RaceResult;
+  snapshot: RunSnapshot;
+}
 
-/** What happened when a finished race was sent to the server. */
-type RankState =
-  | { status: 'saving' }
-  | { status: 'done'; run: RunResult }
-  | { status: 'failed'; message: string }
-  | { status: 'local' };
-
-/** Formats a time margin as e.g. "12s" or "1m 5s". */
-function formatMargin(ms: number): string {
-  const seconds = Math.round(Math.abs(ms) / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+/** Copies the parts of a finished recorder draft the result screen needs. */
+function snapshotOf(draft: ReturnType<ReturnType<typeof useRouteRecorder>['finish']>): RunSnapshot {
+  return {
+    path: draft.points.map((p) => ({ lat: p.lat, lng: p.lng })),
+    distanceM: draft.distanceMeters,
+    elevationGainM: draft.elevationGainMeters,
+  };
 }
 
 interface Props {
   route: SavedRoute;
   rec: ReturnType<typeof useRouteRecorder>;
+  /** Leave before the race has started (Cancel). */
   onExit: () => void;
+  /** Leave from the result screen (X). */
+  onDone: () => void;
+  /** Called when a finished run has been saved on the server (so the caller can refresh its challenges). */
+  onRunSaved?: () => void;
 }
 
 /**
@@ -78,19 +80,17 @@ interface Props {
  * snap to the user when the countdown begins and at GO. Before the race, the layout guides the user to the
  * start point. Within the start radius a full-screen 3-2-1 countdown runs automatically and then starts the
  * race. While racing, a banner over the map shows, by priority, GPS lost, off route or the per-km ahead/behind
- * comparison. Stop, off-route termination and GPS-loss termination all discard the run and show a "Race ended" card. Pause remembers the spot and Resume is disabled until the user is
- * back there. GPS-loss and off-route checks only run while recording. Getting within the finish radius of the
- * route's last point after covering most of the route ends the race and shows a result card (winner, both
- * times, margin) and, for a route on the server, the user's rank. Exits via onExit.
+ * comparison. Stop, off-route termination and GPS-loss termination all discard the run and show the "Run terminated"
+ * result screen. Pause remembers the spot and Resume is disabled until the user is back there. GPS-loss and off-route checks only run while recording. Getting within the finish radius of the
+ * route's last point after covering most of the route ends the race and shows the result screen. For a route on the server the run is also submitted silently.
+ * Exits via onExit (before the start) or onDone (result screen).
  */
-export default function RaceScreen({ route, rec, onExit }: Props) {
+export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: Props) {
   const { position, isLive, lastFixAt: providerFixAt, accuracyM: providerAccuracyM } = useCurrentPosition();
   const { user } = useAuthContext();
   const mapRef = useRef<GhostMapHandle>(null);
 
-  const [outcome, setOutcome] = useState<RaceOutcome | null>(null);
-  const [rank, setRank] = useState<RankState | null>(null);
-  const [showBoard, setShowBoard] = useState(false);
+  const [outcome, setOutcome] = useState<RaceEnd | null>(null);
   const endedRef = useRef(false);
   const recording = rec.status !== 'idle';
   const racing = rec.status === 'recording';
@@ -142,13 +142,17 @@ export default function RaceScreen({ route, rec, onExit }: Props) {
     if (countdown === COUNTDOWN_FROM) mapRef.current?.recenter();
   }, [countdown]);
 
-  // Stops the recorder, discards the run, and flips to the "Race ended" card. Run not saved.
+  // Stops the recorder, discards the run, and flips to the "Run terminated" result screen. The recorder's draft
+  // is kept only as a snapshot for the screen's map and stats. Run not saved.
   const endRun = useCallback(
     (kind: EndedKind) => {
       if (endedRef.current) return;
       endedRef.current = true;
-      rec.finish();
-      setOutcome({ kind });
+      const draft = rec.finish();
+      setOutcome({
+        result: { kind: 'terminated', reason: kind },
+        snapshot: snapshotOf(draft),
+      });
     },
     [rec]
   );
@@ -173,30 +177,30 @@ export default function RaceScreen({ route, rec, onExit }: Props) {
   // After a pause, Resume stays disabled until the user is back at the spot where they paused.
   const { canResume, distanceM: pauseDistanceM } = useResumeGate({ status: rec.status, position, isLive, lastPoint: userPoint });
 
-  // Finish detection: stops the recorder, shows the result card with the user's finish time, and sends
-  // the run to the server (if the route is there) to get the user's rank on its leaderboard.
+  // Finish detection: stops the recorder, shows the won/lost result screen with the user's finish time and a
+  // snapshot of the run, and sends the run to the server in the background (if the route is there). A failed
+  // send is only logged. The result screen does not depend on it.
   const handleFinish = useCallback(
     (finishMs: number) => {
       if (endedRef.current) return;
       endedRef.current = true;
       const draft = rec.finish();
-      setOutcome({ kind: 'finished', userMs: finishMs, ghostMs: route.durationMs });
+      setOutcome({
+        result: { kind: finishMs < route.durationMs ? 'won' : 'lost', mineMs: finishMs, theirsMs: route.durationMs },
+        snapshot: snapshotOf(draft),
+      });
 
-      if (!serverId || draft.points.length < 2) {
-        setRank({ status: 'local' });
-        return;
-      }
-      setRank({ status: 'saving' });
+      if (!serverId || draft.points.length < 2) return;
       const durationMs = Math.round(Math.max(finishMs, draft.points[draft.points.length - 1].t));
       submitRun(serverId, {
         durationMs,
         startedAt: Date.now() - durationMs,
         points: draft.points.map((p) => ({ lat: p.lat, lng: p.lng, t: p.t, ...(p.alt != null ? { alt: p.alt } : {}) })),
       })
-        .then((run) => setRank({ status: 'done', run }))
-        .catch((e) => setRank({ status: 'failed', message: cleanError(e, "Couldn't save your result.") }));
+        .then(() => onRunSaved?.())
+        .catch((e) => console.warn("Couldn't submit the race result", e));
     },
-    [rec, route.durationMs, serverId]
+    [rec, route.durationMs, serverId, onRunSaved]
   );
   useRaceFinish({
     route,
@@ -270,55 +274,19 @@ export default function RaceScreen({ route, rec, onExit }: Props) {
     else if (canResume) rec.resume();
   };
 
-  // Leaderboard open: show it instead of the race screen (all hooks are above, so this early return is safe)
-  if (showBoard && serverId) {
-    return <LeaderboardScreen routeId={serverId} routeName={route.name} onBack={() => setShowBoard(false)} />;
-  }
-
-  // Race over: the result / "Race ended" card.
+  // Race over: the result screen
   if (outcome !== null) {
     return (
-      <View style={s.root}>
-        <View style={s.endedWrap}>
-          <View style={[s.endedCard, shadow]}>
-            {outcome.kind !== 'finished' ? (
-              <>
-                <Text style={s.endedTitle}>Race ended</Text>
-                <Text style={s.endedSub}>{ENDED_REASON[outcome.kind]}</Text>
-              </>
-            ) : (
-              <>
-                <Text style={s.endedTitle}>{outcome.userMs < outcome.ghostMs ? 'You won!' : 'Ghost won'}</Text>
-                <Text style={s.endedSub}>Your time: {formatClock(outcome.userMs)}</Text>
-                <Text style={s.endedSub}>Ghost time: {formatClock(outcome.ghostMs)}</Text>
-                <Text style={s.endedSub}>
-                  {outcome.userMs < outcome.ghostMs ? 'You won' : 'Ghost won'} by{' '}
-                  {formatMargin(outcome.userMs - outcome.ghostMs)}
-                </Text>
-                {rank?.status === 'saving' && <Text style={s.endedSub}>Saving your result…</Text>}
-                {rank?.status === 'done' && (
-                  <Text style={s.endedSub}>
-                    You&apos;re #{rank.run.rank} of {rank.run.totalRunners} on this route
-                    {rank.run.isPersonalBest ? ' · personal best' : ''}
-                  </Text>
-                )}
-                {rank?.status === 'failed' && <Text style={s.endedSub}>{rank.message}</Text>}
-                {rank?.status === 'local' && (
-                  <Text style={s.endedSub}>Only routes shared with Save & Challenge have a leaderboard.</Text>
-                )}
-              </>
-            )}
-            {serverId && outcome.kind === 'finished' && rank?.status !== 'saving' && (
-              <Pressable style={[s.endedBtn, s.boardBtn]} onPress={() => setShowBoard(true)}>
-                <Text style={[s.endedBtnText, { color: colors.primary }]}>Leaderboard</Text>
-              </Pressable>
-            )}
-            <Pressable style={s.endedBtn} onPress={onExit}>
-              <Text style={s.endedBtnText}>Back</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
+      <RaceResultScreen
+        result={outcome.result}
+        opponentName={ghostName}
+        opponentMs={route.durationMs}
+        route={route}
+        path={outcome.snapshot.path}
+        distanceM={outcome.snapshot.distanceM}
+        elevationGainM={outcome.snapshot.elevationGainM}
+        onClose={onDone}
+      />
     );
   }
 
@@ -411,13 +379,6 @@ const s = StyleSheet.create({
   gateText: { fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center' },
   cancel: { height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontSize: 18, fontWeight: '700', color: colors.onPrimary },
-  endedWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  endedCard: { width: '100%', maxWidth: 360, backgroundColor: colors.bg, borderRadius: 28, padding: 24, alignItems: 'center', gap: 8 },
-  endedTitle: { fontSize: 22, fontWeight: '800', color: colors.text },
-  endedSub: { fontSize: 16, color: colors.text, marginBottom: 12 },
-  endedBtn: { alignSelf: 'stretch', height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  boardBtn: { backgroundColor: colors.lavender },
-  endedBtnText: { color: colors.onPrimary, fontSize: 24, fontWeight: '700' },
   goWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   goText: { fontSize: 120, fontWeight: '800', color: colors.primary, textShadowColor: colors.bg, textShadowRadius: 12 },
 });
