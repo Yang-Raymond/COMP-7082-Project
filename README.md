@@ -70,7 +70,6 @@ src/
     BottomSheet.tsx
     GhostMap.tsx
     GhostMap.web.tsx
-    StartButton.tsx
     TabBar.tsx
   constants/
     ghostTheme.ts
@@ -133,7 +132,6 @@ src/
 - `src/components/BottomSheet.tsx` — Reusable bottom sheet panel used to show the challenge list on the home screen.
 - `src/components/GhostMap.tsx` — Native map implementation using `react-native-maps` to render the user, route path, and ghost marker.
 - `src/components/GhostMap.web.tsx` — Web-specific map implementation using the browser map API for browser-based runs.
-- `src/components/StartButton.tsx` — Large call-to-action button used to begin recording.
 - `src/components/TabBar.tsx` — Bottom navigation bar for Home, Record, Social, and You tabs.
 
 ### `src/constants` files

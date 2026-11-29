@@ -1,4 +1,5 @@
-// Record screen. Before recording: a full-screen map with the Start button and Run/Bike toggle. While recording
+// Record screen. Before recording: GPS pill, Run/Ride toggle, a rounded map card with a re-center button and a
+// full-width Start button. While recording
 // or paused: GPS pill, a rounded map card with the user's path, a big timer, Distance / Pace / Elev. stats and
 // Stop / Pause controls. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
 // of it. If the GPS signal stays lost the recording ends and goes to the save screen with what was recorded
@@ -7,7 +8,6 @@ import React, { useRef } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import GhostMap from '../components/GhostMap';
-import StartButton from '../components/StartButton';
 import LocationButton from '../components/LocationButton';
 import { useAuthContext } from '../auth';
 import RecordDoneScreen from './RecordDoneScreen';
@@ -16,6 +16,7 @@ import GpsPill from '../components/activity/GpsPill';
 import LiveStats from '../components/activity/LiveStats';
 import MapCard from '../components/activity/MapCard';
 import StatusBanner from '../components/activity/StatusBanner';
+import SegmentedTabs from '../components/SegmentedTabs';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useGpsSignal } from '../hooks/useGpsSignal';
 import { useResumeGate } from '../hooks/useResumeGate';
@@ -23,7 +24,7 @@ import { RouteDraft, saveDraft, useRouteRecorder } from '../hooks/useRouteRecord
 import { formatDistance } from '../services/distance';
 import { formatClock, formatKm, formatPace } from '../services/format';
 import { uploadPendingRoutes } from '../services/routeSync';
-import { colors, shadow } from '../constants/ghostTheme';
+import { colors } from '../constants/ghostTheme';
 import type { GhostMapHandle } from '../types/map';
 import type { RouteVisibility } from '../types/route';
 import { showNotice } from '../services/dialog';
@@ -37,7 +38,7 @@ interface Props {
 }
 
 /**
- * Pre-recording: map plus Start button and Run/Bike toggle. While recording: GPS pill, map card, timer, live
+ * Pre-recording: GPS pill, Run/Ride toggle, map card with re-center button and a Start button. While recording: GPS pill, map card, timer, live
  * stats and Stop / Pause controls, with GPS-loss termination and a resume gate after a pause.
  */
 export default function RecordScreen({ rec, draft, onDraft, onSaved }: Props) {
@@ -161,48 +162,44 @@ export default function RecordScreen({ rec, draft, onDraft, onSaved }: Props) {
     );
   }
 
-  // Idle: full-screen map with the Start button and Run/Bike toggle.
   return (
-    <View style={s.root}>
-      <View style={StyleSheet.absoluteFill}>
-        <GhostMap ref={mapRef} center={center} showUser={isLive} path={[]} />
-      </View>
+    <View style={s.root}> 
+      <View style={s.content}>
+        <View style={s.top}>
+          <GpsPill level={gpsLevel} />
+        </View>
 
-      <View style={[s.dock, { pointerEvents: 'box-none' } as object]}>
-        <View style={[s.locateRow, { pointerEvents: 'box-none' } as object]}>
-          <LocationButton mapRef={mapRef} />
-        </View>
-        <View style={[s.panel, shadow]}>
-          <StartButton onPress={rec.start} />
-          <View style={s.modes}>
-            <Mode label="Run" icon="walk" active={rec.activity === 'run'} onPress={() => rec.setActivity('run')} />
-            <Mode label="Bike" icon="bicycle" active={rec.activity === 'bike'} onPress={() => rec.setActivity('bike')} />
-          </View>
-        </View>
+        <SegmentedTabs
+          segments={[
+            { key: 'run', label: 'Run', icon: 'walk' },
+            { key: 'bike', label: 'Ride', icon: 'bicycle' },
+          ]}
+          selected={rec.activity}
+          onChange={rec.setActivity}
+        />
+
+        <MapCard corner={<LocationButton mapRef={mapRef} />}>
+          <GhostMap ref={mapRef} center={center} showUser={isLive} path={[]} />
+        </MapCard>
+
+        <Pressable
+          style={s.start}
+          onPress={rec.start}
+          accessibilityRole="button"
+          accessibilityLabel="Start recording"
+        >
+          <Text style={s.startText}>Start</Text>
+          <Ionicons name="play" size={20} color={colors.onPrimary} />
+        </Pressable>
       </View>
     </View>
   );
 }
 
-/** Run/Bike activity toggle button. */
-function Mode({ label, icon, active, onPress }: { label: string; icon: 'walk' | 'bicycle'; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable style={[s.mode, active && s.modeOn]} onPress={onPress}>
-      <Ionicons name={icon} size={16} color={colors.primary} />
-      <Text style={s.modeText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  locateRow: { width: '100%', maxWidth: 460, alignItems: 'flex-end', paddingHorizontal: 16, marginBottom: 16 },
-  panel: { width: '100%', maxWidth: 460, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 76, paddingBottom: 16, alignItems: 'center' },
-  modes: { flexDirection: 'row', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, padding: 4, gap: 4 },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 20 },
-  modeOn: { backgroundColor: colors.lavender },
-  modeText: { fontSize: 14, fontWeight: '600', color: colors.text },
   content: { flex: 1, paddingTop: 50, paddingHorizontal: 16, paddingBottom: 24, gap: 12 },
   top: { flexDirection: 'row', alignItems: 'center' },
+  start: { height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  startText: { fontSize: 17, fontWeight: '700', color: colors.onPrimary },
 });
