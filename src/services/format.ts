@@ -1,4 +1,4 @@
-// Small display helpers shared by the screens: clock and race times, running pace, distances, dates, and relative times
+// Small display helpers shared by the screens: clock and race times, running pace, distances, dates (including the default route name), and relative times
 // such as "2h ago" or "5h left", and the "To A, B +N" recipient naming used by the challenge cards. The relative-time helpers take an optional `now` so they can be unit tested.
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Distance (m) below which formatPace shows a placeholder. */
@@ -33,6 +33,12 @@ export function formatPace(ms: number, meters: number): string {
 /** Meters as kilometres with two decimals and no unit, e.g. 4560 -> "4.56". */
 export function formatKm(meters: number): string {
   return (meters / 1000).toFixed(2);
+}
+
+/** Default route name from a timestamp: local time, 24 h, zero-padded, e.g. "2026-11-28 14:05". */
+export function formatRouteDateName(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** November 6, 2026 at 10:49 AM */

@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { AuthProvider, SignInPrompt, useAuthContext } from '../auth';
 import { colors } from '../constants/ghostTheme';
 import { useChallenges } from '../hooks/useChallenges';
+import { useCountdown } from '../hooks/useCountdown';
 import { LocationProvider } from '../hooks/useCurrentPosition';
 import { useLiveHeartbeat } from '../hooks/useLiveHeartbeat';
 import { RouteDraft, useRouteRecorder } from '../hooks/useRouteRecorder';
@@ -62,6 +63,8 @@ function Shell() {
   const [detail, setDetail] = useState<ChallengeDetailTarget | null>(null);
 
   const rec = useRouteRecorder();
+  // The Record tab's 3-2-1-GO countdown lives here (like the recorder) so it survives re-renders.
+  const recCountdown = useCountdown({ onGo: () => { void rec.start(); } });
   // Shared routes and who made them
   const sharedRoutes = useSharedRoutes(session?.user?.id);
   // My challenges (To race / Sent / Finished)
@@ -173,7 +176,7 @@ function Shell() {
       />
     );
   } else if (activeTab === 'record') {
-    content = <RecordScreen rec={rec} draft={draft} onDraft={setDraft} onSaved={() => changeTab('home')} />;
+    content = <RecordScreen rec={rec} countdown={recCountdown} draft={draft} onDraft={setDraft} onSaved={() => changeTab('home')} />;
   } else if (activeTab === 'friends') {
     content = (
       <FriendsScreen
@@ -186,8 +189,8 @@ function Shell() {
     content = <YouScreen />;
   }
 
-  // Recording, reviewing a run, racing and the challenge detail are full-screen in the Figma
-  const fullScreen = rec.status !== 'idle' || draft !== null || raceRoute !== null || (activeTab === 'challenges' && detail !== null);
+  // Recording (including its countdown), reviewing a run, racing and the challenge detail are full-screen in the Figma
+  const fullScreen = rec.status !== 'idle' || recCountdown.count !== null || draft !== null || raceRoute !== null || (activeTab === 'challenges' && detail !== null);
 
   return (
     <PhoneFrame>

@@ -1,9 +1,10 @@
 // Record screen. Before recording: GPS pill, Run/Ride toggle, a rounded map card with a re-center button and a
-// full-width Start button. While recording
+// full-width Start button. Start runs a full-screen 3-2-1-GO countdown (Cancel until GO) and recording begins at GO. While recording
 // or paused: GPS pill, a rounded map card with the user's path, a big timer, Distance / Pace / Elev. stats and
 // Stop / Pause controls. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
 // of it. If the GPS signal stays lost the recording ends and goes to the save screen with what was recorded
-// (as does Stop). After finishing, shows the RecordDoneScreen for the draft.
+// (as does Stop). After finishing, shows the RecordDoneScreen summary for the draft, which offers saving
+// (after naming the run) or discarding it (after confirming).
 import React, { useRef } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,11 +13,13 @@ import LocationButton from '../components/LocationButton';
 import { useAuthContext } from '../auth';
 import RecordDoneScreen from './RecordDoneScreen';
 import ActivityControls from '../components/activity/ActivityControls';
+import CountdownView from '../components/activity/CountdownView';
 import GpsPill from '../components/activity/GpsPill';
 import LiveStats from '../components/activity/LiveStats';
 import MapCard from '../components/activity/MapCard';
 import StatusBanner from '../components/activity/StatusBanner';
 import SegmentedTabs from '../components/SegmentedTabs';
+import type { useCountdown } from '../hooks/useCountdown';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useGpsSignal } from '../hooks/useGpsSignal';
 import { useResumeGate } from '../hooks/useResumeGate';
@@ -32,6 +35,8 @@ import { showNotice } from '../services/dialog';
 /** Recorder state lives in AppShell so a run survives tab switches. */
 interface Props {
   rec: ReturnType<typeof useRouteRecorder>;
+  /** 3-2-1-GO countdown (also owned by AppShell). Recording starts when it reaches GO. */
+  countdown: ReturnType<typeof useCountdown>;
   draft: RouteDraft | null;
   onDraft: (d: RouteDraft | null) => void;
   onSaved: () => void;
@@ -39,10 +44,11 @@ interface Props {
 
 /**
  * Pre-recording: GPS pill, Run/Ride toggle, map card with re-center button and a Start button. While recording: GPS pill, map card, timer, live
- * stats and Stop / Pause controls, with GPS-loss termination and a resume gate after a pause.
+ * stats and Stop / Pause controls, with GPS-loss termination and a resume gate after a pause. Start first shows the
+ * countdown. It is checked before the draft/recording branches so GO stays visible after the recorder has started.
  */
-export default function RecordScreen({ rec, draft, onDraft, onSaved }: Props) {
-  const { requireAuth, user } = useAuthContext();
+export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }: Props) {
+  const { user } = useAuthContext();
   const { position, isLive, lastFixAt: providerFixAt, accuracyM: providerAccuracyM } = useCurrentPosition();
   const mapRef = useRef<GhostMapHandle>(null);
 
@@ -97,13 +103,15 @@ export default function RecordScreen({ rec, draft, onDraft, onSaved }: Props) {
     if (upload) uploadPendingRoutes().catch(() => {});
   };
 
+  // Countdown (3, 2, 1, GO): first, because the recorder is already running during GO.
+  if (countdown.count !== null) {
+    return <CountdownView level={gpsLevel} count={countdown.count} onCancel={countdown.cancel} />;
+  }
+
   if (draft) {
     return <RecordDoneScreen
       draft={draft}
       onSave={(name) => save(name)}
-      onSaveAndChallenge={(name, visibility) =>
-        requireAuth('Sign in to challenge your friends.', () => save(name, true, visibility ?? 'private'))
-      }
       onDiscard={() => onDraft(null)}
     />;
   }
@@ -184,7 +192,7 @@ export default function RecordScreen({ rec, draft, onDraft, onSaved }: Props) {
 
         <Pressable
           style={s.start}
-          onPress={rec.start}
+          onPress={countdown.start}
           accessibilityRole="button"
           accessibilityLabel="Start recording"
         >

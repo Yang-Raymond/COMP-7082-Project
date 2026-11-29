@@ -1,6 +1,6 @@
 // Race screen: GPS pill and "Route · Run" on top, a rounded map card (route, ghost avatars, user's path) with
 // ahead/behind, off-route and GPS-lost banners, a progress track (user vs every ghost), a big timer, three stats
-// (Distance, Pace, To go) and Stop / Pause controls. The race starts automatically with a full-screen 3-2-1
+// (Distance, Pace, To go) and Stop / Pause controls. The race starts automatically with a full-screen 3-2-1-GO
 // countdown once the user is within 5m of the starting point. Every whole km shows a 5 s ahead/behind banner. While racing, an
 // off-route check and a GPS-signal check end the race if the user stays off the route or the signal is lost,
 // and Stop ends it on demand. These discard the run and show the "Run terminated" result screen. Pausing
@@ -78,8 +78,7 @@ interface Props {
  * Full-screen race view. Uses the shared recorder for the user's run. The ghost replays the saved
  * route on the recorder's active clock. The map stays mounted under the countdown so the camera can
  * snap to the user when the countdown begins and at GO. Before the race, the layout guides the user to the
- * start point. Within the start radius a full-screen 3-2-1 countdown runs automatically and then starts the
- * race. While racing, a banner over the map shows, by priority, GPS lost, off route or the per-km ahead/behind
+ * start point. Within the start radius a full-screen 3-2-1-GO countdown runs automatically and the race starts at GO. While racing, a banner over the map shows, by priority, GPS lost, off route or the per-km ahead/behind
  * comparison. Stop, off-route termination and GPS-loss termination all discard the run and show the "Run terminated"
  * result screen. Pause remembers the spot and Resume is disabled until the user is back there. GPS-loss and off-route checks only run while recording. Getting within the finish radius of the
  * route's last point after covering most of the route ends the race and shows the result screen. For a route on the server the run is also submitted silently.
@@ -111,22 +110,11 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
     return p ? { lat: p.lat, lng: p.lng } : null;
   }, [route.points]);
 
-  const [showGo, setShowGo] = useState(false);
-  const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (goTimer.current) clearTimeout(goTimer.current);
-    },
-    []
-  );
-
-  // Called by the countdown at zero: starts the recorder, snaps the camera to the user, flashes GO.
+  // Called by the countdown at GO: starts the recorder and snaps the camera to the user. The GO text itself is
+  // drawn by the countdown ring.
   const startRace = useCallback(() => {
     rec.start();
     mapRef.current?.recenter();
-    setShowGo(true);
-    if (goTimer.current) clearTimeout(goTimer.current);
-    goTimer.current = setTimeout(() => setShowGo(false), 1000);
   }, [rec]);
 
   const { distanceM, countdown } = useRaceStart({
@@ -360,12 +348,6 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
           />
         </View>
       )}
-
-      {showGo && (
-        <View style={[s.goWrap, { pointerEvents: 'none' } as object]}>
-          <Text style={s.goText}>GO!</Text>
-        </View>
-      )}
     </View>
   );
 }
@@ -379,6 +361,4 @@ const s = StyleSheet.create({
   gateText: { fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center' },
   cancel: { height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontSize: 18, fontWeight: '700', color: colors.onPrimary },
-  goWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  goText: { fontSize: 120, fontWeight: '800', color: colors.primary, textShadowColor: colors.bg, textShadowRadius: 12 },
 });
