@@ -49,7 +49,7 @@ export default function ChallengesScreen({ challenges, tab, onTabChange, onOpen,
       <View style={s.center}>
         <Text style={s.emptyTitle}>Couldn&apos;t load challenges</Text>
         <Text style={s.emptyBody}>{error}</Text>
-        <Pressable style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]} onPress={reload}>
+        <Pressable style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]} onPress={reload} accessibilityRole="button">
           <Text style={s.btnText}>Try again</Text>
         </Pressable>
       </View>
@@ -60,7 +60,7 @@ export default function ChallengesScreen({ challenges, tab, onTabChange, onOpen,
         <View style={s.center}>
           <Text style={s.emptyTitle}>No challenges to race</Text>
           <Text style={s.emptyBody}>When a friend sends you their race, it shows up here. Or start a challenge yourself.</Text>
-          <Pressable style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]} onPress={onRecord}>
+          <Pressable style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]} onPress={onRecord} accessibilityRole="button" accessibilityLabel="Record a route">
             <Ionicons name="radio-button-on" size={18} color={colors.onPrimary} />
             <Text style={s.btnText}>Record a route</Text>
           </Pressable>

@@ -39,7 +39,8 @@ interface Options {
  * >= LOST_AFTER_MS is lost, >= WEAK_AFTER_MS, an
  * accuracy above STRONG_MAX_ACCURACY_M, an unknown accuracy or no fix yet is weak, anything else is strong.
  * Each time the level changes to lost while `active` it vibrates once (warning), which is when the red banner
- * appears. Nothing vibrates while paused, before the start or at mount.
+ * appears. Nothing vibrates while paused, before the start or at mount, and a "lost" level left over from a pause is
+ * ignored on resume (no vibration, no countdown) until the level has been re-checked against the fresh grace period.
  * While active and lost, another interval counts down TERMINATE_GRACE_MS and calls
  * `onLost` once when it reaches zero (without a further vibration). A usable fix, pausing or deactivating clears it and resets the
  * countdown. Returning from the background (AppState 'active') restarts both the grace window and the countdown. All timers are cleaned up on every re-run and on unmount (strict-mode safe), and the
@@ -57,6 +58,7 @@ export function useGpsSignal({ lastFixAt, accuracyM, active, onLost }: Options):
   const firedRef = useRef(false);
   const armedAtRef = useRef(mountedAt);
   const countdownStartRef = useRef(0);
+  const levelAtRef = useRef(0);
 
   useEffect(() => {
     onLostRef.current = onLost;
@@ -85,6 +87,7 @@ export function useGpsSignal({ lastFixAt, accuracyM, active, onLost }: Options):
   // last usable fix and the grace reference. Timer callbacks do the setState, never the effect body.
   useEffect(() => {
     const compute = () => {
+      levelAtRef.current = Date.now();
       const sinceMs = Math.max(0, Date.now() - Math.max(lastFixAt ?? 0, armedAtRef.current));
       if (sinceMs >= LOST_AFTER_MS) setLevel('lost');
       else if (lastFixAt === null || sinceMs >= WEAK_AFTER_MS || accuracyM === null || accuracyM > STRONG_MAX_ACCURACY_M) {
@@ -104,12 +107,12 @@ export function useGpsSignal({ lastFixAt, accuracyM, active, onLost }: Options):
 
   // One warning vibration each time the signal becomes lost while the check is active.
   useEffect(() => {
-    if (active && lost) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    if (active && lost && levelAtRef.current >= armedAtRef.current) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
   }, [active, lost]);
 
   // Termination countdown, running only while active and lost.
   useEffect(() => {
-    if (!active || !lost) return;
+    if (!active || !lost || levelAtRef.current < armedAtRef.current) return;
     countdownStartRef.current = Date.now();
     const id = setInterval(() => {
       const left = TERMINATE_GRACE_MS - (Date.now() - countdownStartRef.current);
