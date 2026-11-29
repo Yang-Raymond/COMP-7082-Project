@@ -150,7 +150,7 @@ const s = StyleSheet.create({
   hero: { height: 286, borderRadius: 20, overflow: 'hidden', backgroundColor: '#E9EDF3' },
   road: { position: 'absolute', backgroundColor: '#FFFFFF' },
   route: { position: 'absolute', backgroundColor: '#0A7CFF', borderRadius: 3 },
-  you: { position: 'absolute', left: 178, top: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  you: { position: 'absolute', left: 182.5, top: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
   youDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#0A7CFF', borderWidth: 3, borderColor: '#fff' },
   youTag: { backgroundColor: INK, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
   youTagText: { color: '#fff', fontWeight: '700', fontSize: 13 },
