@@ -7,6 +7,16 @@ export interface LatLng {
   lng: number;
 }
 
+/** A ghost to draw on the map: its runner's avatar at the ghost's current position. */
+export interface MapGhost {
+  id: string;
+  /** Runner's name, used for the avatar letter and colour. */
+  name: string;
+  position: LatLng;
+  /** True for the fastest ghost, which is drawn with a highlight ring. */
+  highlight: boolean;
+}
+
 /** A tappable pin drawn at the specified coordinate */
 export interface MapPin {
   id: string;
@@ -31,12 +41,14 @@ export interface GhostMapProps {
   path?: LatLng[];
   /** Route being raced; drawn beneath `path`. */
   ghostPath?: LatLng[];
-  /** Current ghost position during a race. */
-  ghostPosition?: LatLng;
+  /** Ghosts at their current positions during a race, each drawn as its runner's avatar. */
+  ghosts?: MapGhost[];
   /** Open the camera fitted to these points instead of on `center`. */
   initialBounds?: LatLng[];
   /** Draw the user's location dot. */
   showUser?: boolean;
+  /** Draw a hollow ring at the start of `path` and a filled dot at its end. Needs at least 2 path points. */
+  showEndpoints?: boolean;
   /** Zoom the camera to fit the whole path instead of following the user. */
   fitPath?: boolean;
   /** Path color. */

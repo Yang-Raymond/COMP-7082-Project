@@ -1,5 +1,8 @@
+// Loads routes from the server (a single route by id, or the shared ones) and archives users own uploaded routes,
+// converting the server's shape into SavedRoute, including the ghost owner's name for race banners.
+// Also loads the set of ghosts to race against on a route (see fetchGhosts).
 import { authedApi } from '../auth/auth';
-import type { ActivityType, RoutePoint, RouteVisibility, SavedRoute } from '../types/route';
+import type { ActivityType, Ghost, RoutePoint, RouteVisibility, SavedRoute } from '../types/route';
 
 /** Archives one of your uploaded routes on the server. The server only allows the route's creator to do this. */
 export const archiveRoute = (serverId: string) => authedApi(`/routes/${serverId}/delete`, {});
@@ -15,6 +18,7 @@ interface ServerRoute {
   elevationGainMeters?: number;
   activity: ActivityType;
   visibility: RouteVisibility;
+  ghostName?: string;
 }
 
 /**
@@ -34,6 +38,7 @@ export async function fetchRoute(serverId: string): Promise<SavedRoute> {
     activity: r.activity,
     visibility: r.visibility,
     upload: { state: 'done', serverId: r.id },
+    ...(r.ghostName ? { ghostName: r.ghostName } : {}),
   };
 }
 
@@ -54,5 +59,22 @@ export async function fetchSharedRoutes(): Promise<SavedRoute[]> {
     activity: r.activity,
     visibility: r.visibility,
     upload: { state: 'done', serverId: r.id },
+    ...(r.ghostName ? { ghostName: r.ghostName } : {}),
+  }));
+}
+
+/**
+ * Loads the ghosts to race a route against from GET /routes/:id/ghosts, fastest first: everyone in the challenge
+ * for a challenge race, otherwise the route's top runners. The signed-in user's own run is named "You".
+ */
+export async function fetchGhosts(serverId: string): Promise<Ghost[]> {
+  const { ghosts } = await authedApi<{
+    ghosts: { userId: number; username: string; durationMs: number; isMe: boolean; points: RoutePoint[] }[];
+  }>(`/routes/${serverId}/ghosts`);
+  return ghosts.map((g) => ({
+    id: String(g.userId),
+    name: g.isMe ? 'You' : g.username,
+    durationMs: g.durationMs,
+    points: g.points,
   }));
 }
