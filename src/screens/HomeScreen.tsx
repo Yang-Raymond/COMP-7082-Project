@@ -60,7 +60,7 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   const mapRef = useRef<GhostMapHandle>(null);
   const { user } = useAuthContext();
   const { shared, info, infoOf } = sharedRoutes;
-  const live = useLiveChallengers();
+  const recent = useRecentChallenges(user?.id);
   const [routes, setRoutes] = useState<SavedRoute[]>([]); // saved on this phone
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

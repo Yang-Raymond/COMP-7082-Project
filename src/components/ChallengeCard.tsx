@@ -6,6 +6,7 @@ import { useAuthContext } from '../auth';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { Info } from '../hooks/useSharedRoutes';
 import { formatKm, formatMinSec, timeAgo } from '../services/format';
+import { peekProfilePhoto } from '../services/profilePhoto';
 import type { SavedRoute } from '../types/route';
 import Avatar from './Avatar';
 
