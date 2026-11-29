@@ -1,4 +1,4 @@
-// Ghost race maths: where the ghost is at a given time, and how far ahead/behind the user is.
+// Ghost race maths: where the ghost is at a given time, how far along the route it is, and how far ahead/behind the user is.
 // Pure functions over a saved route's timed points (`RoutePoint.t` is active ms since start, pauses excluded).
 import { SavedRoute, GhostDelta, RoutePoint } from '../types/route';
 import type { LatLng } from '../types/map';
@@ -31,6 +31,40 @@ export function ghostPositionAt(points: RoutePoint[], elapsedMs: number): LatLng
   const span = b.t - a.t;
   const f = span > 0 ? (elapsedMs - a.t) / span : 0;
   return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
+}
+
+/** Running distance (m) from the first point to each point of a route, so `result[i]` is the distance to `points[i]`. */
+export function cumulativeDistances(points: RoutePoint[]): number[] {
+  const out: number[] = [];
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    if (i > 0) sum += haversineDistance(points[i - 1], points[i]);
+    out.push(sum);
+  }
+  return out;
+}
+
+/**
+ * How far along the route the ghost is `elapsedMs` into its run, as a 0..1 fraction of the route's length.
+ * Uses the same segment search and interpolation as ghostPositionAt, applied to `cumulative` (from
+ * cumulativeDistances for the same points). Clamps to 0 before the run and 1 after it; 0 for an empty route.
+ */
+export function ghostProgressAt(points: RoutePoint[], cumulative: number[], elapsedMs: number): number {
+  const total = cumulative[cumulative.length - 1] ?? 0;
+  if (points.length === 0 || total <= 0) return 0;
+  if (elapsedMs <= points[0].t) return 0;
+  if (elapsedMs >= points[points.length - 1].t) return 1;
+
+  let lo = 0;
+  let hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].t <= elapsedMs) lo = mid;
+    else hi = mid;
+  }
+  const span = points[hi].t - points[lo].t;
+  const f = span > 0 ? (elapsedMs - points[lo].t) / span : 0;
+  return (cumulative[lo] + (cumulative[hi] - cumulative[lo]) * f) / total;
 }
 
 /**
@@ -66,14 +100,4 @@ export function computeGhostDelta(
     progress: closestIndex / (route.points.length - 1 || 1),
     ghostPosition: { lat: ghostPoint.lat, lng: ghostPoint.lng },
   };
-}
-
-/** Formats a delta as e.g. "5s ahead" or "1m 12s behind" (negative = ahead). */
-export function formatDelta(deltaMs: number): string {
-  const seconds = Math.round(Math.abs(deltaMs) / 1000);
-  const sign = deltaMs < 0 ? 'ahead' : 'behind';
-  if (seconds < 60) return `${seconds}s ${sign}`;
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}m ${secs}s ${sign}`;
 }

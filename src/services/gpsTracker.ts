@@ -15,11 +15,14 @@ export interface StartOptions {
   watch?: Location.LocationOptions;
 }
 
-/** Navigation-grade settings for recordings and races. */
+/**
+ * Navigation-grade settings for recordings and races. `distanceInterval: 0` keeps fixes arriving every second even
+ * when the user stands still: GPS-loss detection needs a steady stream. The fix filter's jitter check keeps the recorded path clean.
+ */
 const NAVIGATION_WATCH: Location.LocationOptions = {
   accuracy: Location.Accuracy.BestForNavigation,
   timeInterval: 1000,
-  distanceInterval: 1,
+  distanceInterval: 0,
 };
 
 // Expo Go and the web can't track in the background, so they always use the foreground watcher

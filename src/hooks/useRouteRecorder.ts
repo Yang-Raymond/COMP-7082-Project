@@ -1,5 +1,7 @@
 // Route recording state machine (idle/recording/paused) built on GpsTracker.
 // Filters low-quality GPS fixes, produces a RouteDraft and saves it as a SavedRoute.
+// Also exposes when the last usable fix arrived and how accurate it was (lastFixAt / lastAccuracyM),
+// which the GPS signal indicator reads.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { totalDistance } from '../services/distance';
 import { elevationGain } from '../services/elevation';
@@ -25,12 +27,16 @@ export interface RouteDraft {
  * distance and elevation gain. Each incoming fix is vetted by checkFix (stale, inaccurate,
  * jitter and implausible-speed fixes are dropped) before it becomes a point.
  * finish() stops GPS and returns the draft.
+ * `lastFixAt` (Date.now() ms) and `lastAccuracyM` describe the last *usable* fix: one that was accepted, or rejected
+ * only as jitter (the user standing still still has a good signal). Inaccurate, stale and implausible fixes
+ * don't count, so a run of them reads as a weak/lost signal. Both are null until the first usable fix.
  */
 export function useRouteRecorder() {
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [activity, setActivity] = useState<ActivityType>('run');
   const [points, setPoints] = useState<RoutePoint[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [lastFix, setLastFix] = useState<{ at: number; accuracyM: number | null } | null>(null);
 
   const trackerRef = useRef(new GpsTracker());
   const statusRef = useRef<RecorderStatus>('idle');
@@ -67,10 +73,11 @@ export function useRouteRecorder() {
     return () => clearInterval(id);
   }, [status]);
 
-  /** Clears all per-run state (points, elapsed time, accumulated time, last accepted fix). Only touches setters and refs, so it is stable. */
+  /** Clears all per-run state (points, elapsed time, accumulated time, last accepted and last usable fix). Only touches setters and refs, so it is stable. */
   const resetRun = useCallback(() => {
     setPoints([]);
     setElapsedMs(0);
+    setLastFix(null);
     accumulatedRef.current = 0;
     lastAcceptedRef.current = undefined;
   }, []);
@@ -91,6 +98,10 @@ export function useRouteRecorder() {
           startedAtRef.current,
           activityRef.current
         );
+        // Jitter means the signal is fine and the user is just not moving, so it still counts as signal.
+        if (rejection === null || rejection === 'jitter') {
+          setLastFix({ at: Date.now(), accuracyM: fix.accuracy });
+        }
         if (rejection) {
           // Remove later only for debugging. The user doesn't need to see this in production.
           if (__DEV__) console.debug('Fix rejected:', rejection, 'accuracy:', fix.accuracy);
@@ -150,6 +161,8 @@ export function useRouteRecorder() {
     setActivity,
     points,
     elapsedMs,
+    lastFixAt: lastFix?.at ?? null,
+    lastAccuracyM: lastFix?.accuracyM ?? null,
     distanceMeters,
     elevationGainMeters,
     start,

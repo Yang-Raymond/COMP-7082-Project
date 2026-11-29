@@ -10,7 +10,7 @@ import type { GhostMapProps } from '../types/map';
 /**
  * Renders a themed placeholder with the center coordinates; map props are otherwise ignored.
  * Exposes the same `ref` handle as the native map, with `recenter` and `fitTo` as no-ops.
- * Pins, `ghostPath`, `ghostPosition`, `initialBounds` and `showEndpoints` are ignored.
+ * Pins, `ghostPath`, `ghosts`, `initialBounds` and `showEndpoints` are ignored.
  */
 export default function GhostMap({ center, ref }: GhostMapProps) {
   useImperativeHandle(ref, () => ({ recenter: () => {}, fitTo: () => {} }), []);

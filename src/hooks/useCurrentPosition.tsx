@@ -6,6 +6,8 @@
 // If location is enabled later, a services poll starts the watch without prompting again.
 // If it is turned off, the same poll stops the watch and marks the position as no longer live.
 // A user action (requestLocation) can show the dialog again on demand.
+// It also exposes when the last live fix arrived and its accuracy (lastFixAt / accuracyM), used by the GPS signal
+// indicator before a run starts and while it is paused.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
@@ -40,6 +42,10 @@ interface PositionState {
 interface LocationContextValue {
   position: LatLng | null;
   isLive: boolean;
+  /** Date.now() (ms) when the latest live fix arrived, or null if none yet. */
+  lastFixAt: number | null;
+  /** Reported horizontal accuracy (m) of the latest live fix, or null if unknown. */
+  accuracyM: number | null;
   /**
    * User-initiated: asks for permission and, on Android, shows the "turn on location"
    * dialog if services are off, then starts the watch. Resolves true when location is usable.
@@ -50,6 +56,8 @@ interface LocationContextValue {
 const LocationContext = createContext<LocationContextValue>({
   position: null,
   isLive: false,
+  lastFixAt: null,
+  accuracyM: null,
   requestLocation: async () => false,
 });
 
@@ -63,6 +71,7 @@ const toLatLng = (f: GpsFix): LatLng => ({ lat: f.lat, lng: f.lng });
  */
 export function LocationProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PositionState>({ position: null, source: Source.None });
+  const [fixInfo, setFixInfo] = useState<{ at: number; accuracyM: number | null } | null>(null);
   const trackerRef = useRef<GpsTracker | null>(null);
   const startWatchRef = useRef<() => Promise<void>>(async () => {});
 
@@ -84,6 +93,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       const pos = toLatLng(fix);
       offer(pos, Source.Live);
       const now = Date.now();
+      if (!cancelled) setFixInfo({ at: now, accuracyM: fix.accuracy });
       if (now - lastSave >= SAVE_INTERVAL_MS) {
         lastSave = now;
         saveLastLocation(pos).catch(() => {});
@@ -163,11 +173,17 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, []);
 
-  const value = { position: state.position, isLive: state.source === Source.Live, requestLocation };
+  const value = {
+    position: state.position,
+    isLive: state.source === Source.Live,
+    lastFixAt: fixInfo?.at ?? null,
+    accuracyM: fixInfo?.accuracyM ?? null,
+    requestLocation,
+  };
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }
 
-/** Returns the current position and whether it is live. */
+/** Returns the current position, whether it is live, and when/how accurately the last live fix arrived. */
 export function useCurrentPosition() {
   return useContext(LocationContext);
 }

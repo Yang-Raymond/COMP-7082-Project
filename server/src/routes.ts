@@ -3,7 +3,7 @@
 // Finishing a race on a route also settles the caller's part of it as a challenge, if its creator sent it to them (see challenges.ts).
 // Uploads are safe to retry: the phone sends its own clientId (a UUID), and sending the same one twice
 // returns the route that's already saved instead of making a copy (sequence diagram 6).
-//
+// GET /routes/:id/ghosts lists the runs the app replays as ghosts when racing a route (all challenge people, or the top runners).
 // Visibility: a route is 'public' (everyone with the app can see it) or 'private' (its creator and the
 // creator's accepted friends). Every endpoint that returns a route by id must use CAN_SEE below.
 import { Router, type Request, type Response } from "express";
@@ -55,6 +55,7 @@ interface RouteOut {
   elevationGainMeters?: number;
   activity: Activity;
   visibility: Visibility;
+  ghostName?: string;
 }
 
 interface RouteIn {
@@ -149,21 +150,29 @@ function parseRoute(body: any): { error: string } | { route: RouteIn } {
   };
 }
 
+/**
+ * SQL expression: the points of the run whose id `runIdExpr` evaluates to, as a JSON array of {lat, lng, t, alt?}
+ * in recorded order ('[]' when the run has none). `runIdExpr` is a SQL expression from the calling query (such as
+ * "best.id"), never user input. Used by SELECT_ROUTES and by GET /routes/:id/ghosts.
+ */
+const pointsJson = (runIdExpr: string) => `COALESCE(
+  (SELECT json_agg(json_strip_nulls(json_build_object('lat', p.lat, 'lng', p.lng, 't', p.t_ms, 'alt', p.alt_m)) ORDER BY p.seq)
+   FROM run_points p WHERE p.run_id = ${runIdExpr}), '[]'::json)`;
+
 // The ghost is the fastest run on the route that isn't flagged. Right after saving, that's the creator's own run.
 const SELECT_ROUTES = `
   SELECT r.id, r.client_id, r.name, r.activity, r.visibility, r.distance_m, r.elevation_gain_m,
          (extract(epoch FROM r.created_at) * 1000)::float8 AS created_ms,
-         best.duration_ms,
-         COALESCE((SELECT json_agg(json_strip_nulls(json_build_object('lat', p.lat, 'lng', p.lng, 't', p.t_ms, 'alt', p.alt_m))
-                                   ORDER BY p.seq)
-                   FROM run_points p WHERE p.run_id = best.id), '[]'::json) AS points
+         best.duration_ms, gu.username AS ghost_username,
+         ${pointsJson("best.id")} AS points
   FROM routes r
   JOIN LATERAL (
-    SELECT id, duration_ms FROM runs
+    SELECT id, user_id, duration_ms FROM runs
     WHERE route_id = r.id AND NOT flagged
     ORDER BY duration_ms, id
     LIMIT 1
-  ) best ON TRUE`;
+  ) best ON TRUE
+  JOIN users gu ON gu.id = best.user_id`;
 
 type RouteRow = {
   id: number;
@@ -175,9 +184,11 @@ type RouteRow = {
   elevation_gain_m: number | null;
   created_ms: number;
   duration_ms: number;
+  ghost_username: string;
   points: RouteOut["points"];
 };
 
+/** Converts a database row into the JSON the app receives (RouteOut) */
 const toRouteOut = (r: RouteRow): RouteOut => ({
   id: String(r.id),
   clientId: r.client_id,
@@ -189,6 +200,7 @@ const toRouteOut = (r: RouteRow): RouteOut => ({
   ...(r.elevation_gain_m != null ? { elevationGainMeters: r.elevation_gain_m } : {}),
   activity: r.activity,
   visibility: r.visibility,
+  ghostName: r.ghost_username,
 });
 
 async function insertRoute(client: PoolClient, userId: number, r: RouteIn): Promise<number | null> {
@@ -312,6 +324,88 @@ routesRouter.get("/:id", async (req: Request, res: Response) => {
     res.json(toRouteOut(rows[0]));
   } catch (e) {
     console.error("GET /routes/:id failed:", e);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
+/** Most ghosts a public race shows. */
+const MAX_GHOSTS = 5;
+
+/**
+ * GET /routes/:id/ghosts — the runs the app replays as ghosts when racing this route, fastest first, as
+ * { ghosts: [{ userId, username, durationMs, isMe, points }] }. 404 unless the route is active and visible
+ * to the caller (CAN_SEE), exactly like GET /routes/:id.
+ * Two cases:
+ *  - Challenge race: the route has a challenge and the caller is its sender or one of its recipients. The ghosts are
+ *    everyone in the challenge: the creator's original run (their first run on the route, the same rule as
+ *    POST /challenges) plus the settling run of each recipient who has raced it (recipients who haven't, or whose run
+ *    was deleted, are skipped).
+ *  - Otherwise: the top MAX_GHOSTS people, each with their best non-flagged run on the route (one per person).
+ * The caller's own run is included when it qualifies; `isMe` marks it so the app can label it "You".
+ */
+routesRouter.get("/:id/ghosts", async (req: Request, res: Response) => {
+  if (!/^\d{1,9}$/.test(String(req.params.id))) return res.status(404).json({ error: "Route not found." });
+  const routeId = Number(req.params.id);
+  const me: number = res.locals.userId;
+  try {
+    const visible = await pool.query(
+      `SELECT 1 FROM routes r WHERE r.id = $1 AND r.status = 'active' AND ${CAN_SEE}`,
+      [routeId, me]
+    );
+    if (!visible.rows[0]) return res.status(404).json({ error: "Route not found." });
+
+    // Checks if the user is part of this route's challenge (as its sender or a recipient).
+    const inChallenge = await pool.query(
+      `SELECT c.sender_id FROM challenges c
+       WHERE c.route_id = $1
+         AND (c.sender_id = $2
+              OR EXISTS (SELECT 1 FROM challenge_recipients cr WHERE cr.route_id = c.route_id AND cr.recipient_id = $2))`,
+      [routeId, me]
+    );
+
+    // The runs to replay: the challenge's people, or the route's top runners.
+    const picked = inChallenge.rows[0]
+      ? `SELECT id AS run_id FROM (
+           (SELECT id FROM runs WHERE route_id = $1 AND user_id = $2 ORDER BY id LIMIT 1)
+           UNION ALL
+           (SELECT cr.run_id FROM challenge_recipients cr
+            WHERE cr.route_id = $1 AND cr.raced_at IS NOT NULL AND cr.run_id IS NOT NULL)
+         ) c(id)`
+      : `SELECT run_id FROM (
+           SELECT DISTINCT ON (user_id) id AS run_id, duration_ms
+           FROM runs WHERE route_id = $1 AND NOT flagged
+           ORDER BY user_id, duration_ms, id
+         ) best
+         ORDER BY duration_ms, run_id
+         LIMIT ${MAX_GHOSTS}`;
+
+    const params: number[] = inChallenge.rows[0] ? [routeId, inChallenge.rows[0].sender_id] : [routeId];
+
+    const { rows } = await pool.query<{
+      user_id: number;
+      username: string;
+      duration_ms: number;
+      points: RouteOut["points"];
+    }>(
+      `WITH picked AS (${picked})
+       SELECT ru.user_id, u.username, ru.duration_ms, ${pointsJson("ru.id")} AS points
+       FROM picked pk
+       JOIN runs ru ON ru.id = pk.run_id
+       JOIN users u ON u.id = ru.user_id
+       ORDER BY ru.duration_ms, ru.id`,
+      params
+    );
+    res.json({
+      ghosts: rows.map((r) => ({
+        userId: r.user_id,
+        username: r.username,
+        durationMs: r.duration_ms,
+        isMe: r.user_id === me,
+        points: r.points,
+      })),
+    });
+  } catch (e) {
+    console.error("GET /routes/:id/ghosts failed:", e);
     res.status(500).json({ error: "Server error." });
   }
 });

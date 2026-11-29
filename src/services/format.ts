@@ -1,8 +1,11 @@
-// Small display helpers shared by the screens: clock and race times, distances, dates, and relative times
+// Small display helpers shared by the screens: clock and race times, running pace, distances, dates, and relative times
 // such as "2h ago" or "5h left", and the "To A, B +N" recipient naming used by the challenge cards. The relative-time helpers take an optional `now` so they can be unit tested.
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Distance (m) below which formatPace shows a placeholder. */
+const MIN_PACE_METERS = 10;
 
 
+/** Elapsed time as mm:ss, or h:mm:ss from one hour up, e.g. 83000 -> "01:23". */
 export function formatClock(ms: number): string {
   const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600);
@@ -17,6 +20,17 @@ export function formatMinSec(ms: number): string {
   return `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
 
+/**
+ * Average pace as m:ss per km, e.g. 383000 ms over 1000 m -> "6:23". Returns "--:--" until at least
+ * MIN_PACE_METERS have been covered or when no time has passed.
+ */
+export function formatPace(ms: number, meters: number): string {
+  if (meters < MIN_PACE_METERS || ms <= 0) return '--:--';
+  const secPerKm = Math.round(ms / 1000 / (meters / 1000));
+  return `${Math.floor(secPerKm / 60)}:${pad(secPerKm % 60)}`;
+}
+
+/** Meters as kilometres with two decimals and no unit, e.g. 4560 -> "4.56". */
 export function formatKm(meters: number): string {
   return (meters / 1000).toFixed(2);
 }

@@ -1,5 +1,5 @@
 // Native (iOS/Android) map built on the Mapbox Maps SDK via @rnmapbox/maps.
-// Draws the route path (optionally with start/end markers), the route being raced, tappable route pins, the user's location dot and the ghost marker,
+// Draws the route path (optionally with start/end markers), the route being raced, tappable route pins, the user's location dot and the ghost markers (one avatar per ghost),
 // and either follows the user or fits the camera to the whole route.
 // Requires a EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN.
 import { useImperativeHandle, useMemo, useRef } from 'react';
@@ -43,7 +43,7 @@ function pathExtent(path: LatLng[]) {
  * via `ref.fitTo()`. Each entry in `pins` is drawn as a tappable teardrop whose
  * tip sits on its coordinate. Tapping a pin calls `onPinPress` with the pin's id.
  * `ghostPath` (the route being raced) is drawn as a wide accent line beneath `path`, and
- * `ghostPosition` as a GhostMarker. With `showEndpoints` and a path of at least two points, a hollow ring marks the
+ * each entry in `ghosts` as a GhostMarker (the runner's avatar, ringed when highlighted). With `showEndpoints` and a path of at least two points, a hollow ring marks the
  * start and a filled dot the end. When `initialBounds` has at least two points the camera
  * opens fitted to them (via `defaultSettings`) instead of on `center`.
  */
@@ -51,7 +51,7 @@ export default function GhostMap({
   center,
   path,
   ghostPath,
-  ghostPosition,
+  ghosts,
   initialBounds,
   showUser = true,
   showEndpoints = false,
@@ -197,15 +197,16 @@ export default function GhostMap({
         </>
       )}
 
-      {ghostPosition && (
+      {ghosts?.map((g) => (
         <Mapbox.MarkerView
-          coordinate={[ghostPosition.lng, ghostPosition.lat]}
+          key={g.id}
+          coordinate={[g.position.lng, g.position.lat]}
           anchor={{ x: 0.5, y: 0.5 }}
           allowOverlap
         >
-          <GhostMarker />
+          <GhostMarker name={g.name} highlight={g.highlight} />
         </Mapbox.MarkerView>
-      )}
+      ))}
 
       {pins?.map((pin) => (
         <Mapbox.MarkerView
