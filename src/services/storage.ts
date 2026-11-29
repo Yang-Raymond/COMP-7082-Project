@@ -32,6 +32,16 @@ export async function deleteRoute(id: string): Promise<void> {
   await changeRoutes((routes) => routes.filter((r) => r.id !== id));
 }
 
+/** Removes locally saved routes associated with a deleted account and returns their ids. */
+export async function deleteRoutesForUser(userId: number): Promise<string[]> {
+  let removedIds: string[] = [];
+  await changeRoutes((routes) => {
+    removedIds = routes.filter((r) => r.ownerId === userId).map((r) => r.id);
+    return routes.filter((r) => r.ownerId !== userId);
+  });
+  return removedIds;
+}
+
 /** Changes some fields of one saved route, such as its upload state. Does nothing if it was deleted. */
 export async function updateRoute(id: string, patch: Partial<SavedRoute>): Promise<void> {
   await changeRoutes((routes) => routes.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -45,6 +55,10 @@ export async function getLastLocation(): Promise<LatLng | null> {
 /** Persists the user's latest location so the map can open there on the next launch. */
 export async function saveLastLocation(pos: LatLng): Promise<void> {
   await AsyncStorage.setItem(LAST_LOCATION_KEY, JSON.stringify({ lat: pos.lat, lng: pos.lng }));
+}
+
+export async function clearLastLocation(): Promise<void> {
+  await AsyncStorage.removeItem(LAST_LOCATION_KEY);
 }
 const ONBOARDED_KEY = 'ghost-racer:onboarded';
 

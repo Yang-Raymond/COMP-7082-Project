@@ -6,3 +6,8 @@ export async function changeUsername(username: string): Promise<AuthUser> {
   await updateSessionUser(user);
   return user;
 }
+
+/** Permanently deletes the signed-in account and all of its server-side data. */
+export async function deleteAccount(): Promise<void> {
+  await authedApi<{ ok: boolean }>('/account/delete', {});
+}

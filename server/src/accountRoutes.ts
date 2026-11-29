@@ -53,3 +53,30 @@ accountRouter.post(
     }
   })
 );
+
+// Permanently delete the account and all data associated with it.
+accountRouter.post(
+  "/delete",
+  h(async (req, res) => {
+    const userId = uid(req);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const user = await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+      if (!user.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "Account not found." });
+      }
+
+      await client.query("DELETE FROM routes WHERE creator_id = $1", [userId]);
+      await client.query("DELETE FROM users WHERE id = $1", [userId]);
+      await client.query("COMMIT");
+      res.json({ ok: true });
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+  })
+);

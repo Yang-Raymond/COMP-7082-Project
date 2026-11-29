@@ -10,13 +10,14 @@ type Props = {
   username: string;
   onClose: () => void;
   onSave: (details: ProfileDetails, username: string) => Promise<void>;
+  onDeleteAccount: () => void;
 };
 
 const MAX_NAME = 30;
 const MAX_BIO = 150;
 const MAX_USERNAME = 20;
 
-export default function EditProfileModal({ visible, initial, username, onClose, onSave }: Props) {
+export default function EditProfileModal({ visible, initial, username, onClose, onSave, onDeleteAccount }: Props) {
   const [name, setName] = useState(initial.displayName);
   const [bio, setBio] = useState(initial.bio);
   const [handle, setHandle] = useState(username);
@@ -103,6 +104,10 @@ export default function EditProfileModal({ visible, initial, username, onClose, 
           />
           <Text style={[s.hint, { textAlign: 'right' }]}>{bio.length}/{MAX_BIO}</Text>
 
+          <Pressable style={s.deleteAccountButton} onPress={onDeleteAccount} accessibilityRole="button">
+            <Text style={s.deleteAccountText}>Delete Account</Text>
+          </Pressable>
+
           {error && <Text style={s.error}>{error}</Text>}
         </View>
       </KeyboardAvoidingView>
@@ -129,5 +134,7 @@ const s = StyleSheet.create({
   },
   bioInput: { height: 88, paddingTop: 10 },
   hint: { fontSize: 12, color: colors.muted, marginTop: 6 },
+  deleteAccountButton: { height: 42, borderRadius: 12, backgroundColor: colors.behind, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
+  deleteAccountText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   error: { color: '#d33', fontSize: 13, marginTop: 12 },
 });

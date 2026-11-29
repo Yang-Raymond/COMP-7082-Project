@@ -22,6 +22,14 @@ export async function deleteRoute(id: string): Promise<void> {
   window.localStorage.setItem(KEY, JSON.stringify(routes.filter((r) => r.id !== id)));
 }
 
+/** Removes locally saved routes associated with a deleted account and returns their ids. */
+export async function deleteRoutesForUser(userId: number): Promise<string[]> {
+  const routes = await getRoutes();
+  const removedIds = routes.filter((r) => r.ownerId === userId).map((r) => r.id);
+  window.localStorage.setItem(KEY, JSON.stringify(routes.filter((r) => r.ownerId !== userId)));
+  return removedIds;
+}
+
 /** Changes some fields of one saved route, such as its upload state. Does nothing if it was deleted. */
 export async function updateRoute(id: string, patch: Partial<SavedRoute>): Promise<void> {
   const routes = await getRoutes();
@@ -43,6 +51,14 @@ export async function saveLastLocation(pos: LatLng): Promise<void> {
     window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify({ lat: pos.lat, lng: pos.lng }));
   } catch {
     // Best effort: losing the cached location only affects the next startup view.
+  }
+}
+
+export async function clearLastLocation(): Promise<void> {
+  try {
+    window.localStorage.removeItem(LAST_LOCATION_KEY);
+  } catch {
+    // Best effort: blocked storage only leaves the cached map location on this device.
   }
 }
 const ONBOARDED_KEY = 'ghost-racer:onboarded';
