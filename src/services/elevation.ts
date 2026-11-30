@@ -16,3 +16,15 @@ export function elevationGain(points: { alt?: number }[]): number {
   }
   return gain;
 }
+
+//Max elevation function, returns null if no points have elevation data
+export function maxElevation(points: { alt?: number }[]): number | null {
+  let max: number | null = null;
+  for (const p of points) {
+    if (p.alt == null) continue;
+    if (max == null || p.alt > max) {
+      max = p.alt;
+    }
+  }
+  return max;
+}

@@ -1,7 +1,7 @@
 // Pure GPS fix quality filter: decides whether a raw GpsFix should be recorded as a
 // RoutePoint or rejected as stale, inaccurate, jitter or physically implausible.
-import { ActivityType } from '../types/route';
 import { GpsFix } from '../types/gps';
+import { ActivityType } from '../types/route';
 import { haversineDistance } from './distance';
 
 export type FixRejection = 'stale' | 'inaccurate' | 'jitter' | 'too-fast';
@@ -23,7 +23,7 @@ const MAX_FIRST_FIX_ACCURACY_M = 12;
 const MIN_MOVE_M = 3;
 
 /** Maximum plausible speed (meters/second) per activity; faster implies a bad fix. */
-const MAX_SPEED_MPS: Record<ActivityType, number> = {
+export const MAX_SPEED_MPS: Record<ActivityType, number> = {
   run: 8,
   bike: 20,
 };

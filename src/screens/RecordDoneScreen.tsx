@@ -2,17 +2,19 @@
 // Distance, Avg Pace, Elev. Gained) and three actions: "Challenge your friends" (name box, then the full-screen
 // SendChallengeScreen), "Save without challenging" (name box, then saves locally) and "Discard activity" (opens a
 // confirmation sheet).
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import GhostMap from '../components/GhostMap';
-import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
-import NameRunModal from '../components/NameRunModal';
 import DiscardSheet from '../components/DiscardSheet';
-import { RouteDraft } from '../hooks/useRouteRecorder';
-import { formatClock, formatKm, formatPace } from '../services/format';
+import GhostMap from '../components/GhostMap';
+import NameRunModal from '../components/NameRunModal';
 import { colors } from '../constants/ghostTheme';
+import { RouteDraft } from '../hooks/useRouteRecorder';
+import { maxElevation } from '../services/elevation';
+import { formatClock, formatKm, formatPace } from '../services/format';
+import { topSpeed } from '../services/speed';
+import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
 
 /** Height (px) of the route preview map. */
 const MAP_HEIGHT = 180;
@@ -44,13 +46,18 @@ export default function RecordDoneScreen({ draft, onSave, onChallenge, expiryLoc
   const [runName, setRunName] = useState<string | null>(null);
 
   const lastPoint = draft.points[draft.points.length - 1];
+  const maxElev = maxElevation(draft.points);
+  const top = topSpeed(draft.points, draft.activity);
 
-  const stats = [
-    { label: 'Time', value: formatClock(draft.durationMs), unit: '' },
-    { label: 'Distance', value: formatKm(draft.distanceMeters), unit: 'km' },
-    { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: '/km' },
-    { label: 'Elev. Gained', value: String(Math.round(draft.elevationGainMeters)), unit: 'm' },
-  ];
+
+const stats = [
+  { label: 'Time', value: formatClock(draft.durationMs), unit: '' },
+  { label: 'Distance', value: formatKm(draft.distanceMeters), unit: 'km' },
+  { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: '/km' },
+  { label: 'Top Speed', value: top === null ? '--' : (top * 3.6).toFixed(1), unit: 'km/h' },
+  { label: 'Elev. Gained', value: String(Math.round(draft.elevationGainMeters)), unit: 'm' },
+  { label: 'Max Elev.', value: maxElev === null ? '--' : String(Math.round(maxElev)), unit: 'm' },
+];
 
   if (step === 'send' && runName !== null) {
     return (
