@@ -1,179 +1,165 @@
-// Post-recording summary: route preview, stats, a name field, and save / save & challenge / discard actions.
+// Post-recording summary ("Nice Work!"): a route preview map with start/end markers, a 2x2 stats grid (Time,
+// Distance, Avg Pace, Elev. Gained) and three actions: "Challenge your friends" (name box, then the full-screen
+// SendChallengeScreen), "Save without challenging" (name box, then saves locally) and "Discard activity" (opens a
+// confirmation sheet).
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GhostMap from '../components/GhostMap';
+import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
+import NameRunModal from '../components/NameRunModal';
+import DiscardSheet from '../components/DiscardSheet';
 import { RouteDraft } from '../hooks/useRouteRecorder';
-import { formatClock, formatKm } from '../services/format';
-import { useAuthContext } from '../auth';
+import { formatClock, formatKm, formatPace } from '../services/format';
 import { colors } from '../constants/ghostTheme';
-import type { RouteVisibility } from '../types/route';
+
+/** Height (px) of the route preview map. */
+const MAP_HEIGHT = 180;
 
 interface Props {
   draft: RouteDraft;
+  /** Save the run locally under this name. */
   onSave: (name: string) => void;
-  onSaveAndChallenge: (name: string, visibility: RouteVisibility) => void;
+  /** Save the run under this name, upload it and send the challenge. Rejects with a readable Error on failure. */
+  onChallenge: (name: string, choice: ChallengeChoice) => Promise<void>;
+  /** True once the route is already on the server (a send failed after uploading), so its expiry is fixed. */
+  expiryLocked?: boolean;
+  /** Drop the draft and return to the idle Record screen. */
   onDiscard: () => void;
 }
 
-/** Shows the finished draft and lets the user name it, then save, challenge or discard it. */
-export default function RecordDoneScreen({ draft, onSave, onSaveAndChallenge, onDiscard }: Props) {
-  const { canChallenge } = useAuthContext();
+/**
+ * Shows the finished draft. Local state tracks which overlay is open (the name box or the discard sheet), whether
+ * the name box is for saving or for challenging, and which step is showing: the summary or the full-screen send
+ * screen. The chosen name is remembered so closing the send screen and challenging again prefills it.
+ * Discarding only happens after the user confirms in the sheet.
+ */
+export default function RecordDoneScreen({ draft, onSave, onChallenge, expiryLocked, onDiscard }: Props) {
   const insets = useSafeAreaInsets();
-  const defaultName = `${draft.activity === 'bike' ? 'Bike' : 'Run'} · ${new Date().toLocaleDateString()}`;
-  const [name, setName] = useState('');
-  // Friends only is the default, so nothing is public unless the user picks it
-  const [visibility, setVisibility] = useState<RouteVisibility>('private');
-  const first = draft.points[0];
-  const finalName = name.trim() || defaultName;
+  const [nameOpen, setNameOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [step, setStep] = useState<'summary' | 'send'>('summary');
+  const [nameIntent, setNameIntent] = useState<'save' | 'challenge'>('save');
+  const [runName, setRunName] = useState<string | null>(null);
 
-  return (
-    <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: 16 }]}>
-      <View style={s.inner}>
-      <Pressable onPress={onDiscard} style={s.close} hitSlop={10}>
-        <Ionicons name="close" size={30} color={colors.text} />
-      </Pressable>
+  const lastPoint = draft.points[draft.points.length - 1];
 
-      <Text style={s.title}>Nice Work!</Text>
-      <Text style={s.sub}>Now Challenge your friends.</Text>
+  const stats = [
+    { label: 'Time', value: formatClock(draft.durationMs), unit: '' },
+    { label: 'Distance', value: formatKm(draft.distanceMeters), unit: 'km' },
+    { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: '/km' },
+    { label: 'Elev. Gained', value: String(Math.round(draft.elevationGainMeters)), unit: 'm' },
+  ];
 
-      <View style={s.card}>
-        <View style={s.map}>
-          {first && (
-            <GhostMap
-              center={first}
-              path={draft.points}
-              showUser={false}
-              fitPath
-              interactive={false}
-            />
-          )}
-        </View>
-        <View style={s.stats}>
-          <Stat value={formatClock(draft.durationMs)} unit="min" label="Time" />
-          <Stat value={formatKm(draft.distanceMeters)} unit="km" label="Distance" />
-          <Stat value={String(Math.round(draft.elevationGainMeters))} unit="m" label="Elev. gained" />
-        </View>
-      </View>
-
-      <TextInput
-        style={s.input}
-        placeholder={`Name this route (${defaultName})`}
-        placeholderTextColor={colors.muted}
-        value={name}
-        onChangeText={setName}
-        maxLength={100} // the server's limit for route names
+  if (step === 'send' && runName !== null) {
+    return (
+      <SendChallengeScreen
+        draft={draft}
+        name={runName}
+        expiryLocked={expiryLocked}
+        onClose={() => setStep('summary')}
+        onSend={(choice) => onChallenge(runName, choice)}
       />
+    );
+  }
 
-      <View style={{ flex: 1 }} />
+  return (
+    <View style={s.root}>
+      <ScrollView
+        contentContainerStyle={[s.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={s.inner}>
+          <Text style={s.title}>Nice Work!</Text>
+          <Text style={s.sub}>Now challenge your friends to beat your time.</Text>
+          <View style={s.map}>
+            {lastPoint && (
+              <GhostMap
+                center={lastPoint}
+                path={draft.points}
+                showEndpoints
+                fitPath
+                interactive={false}
+                showUser={false}
+              />
+            )}
+          </View>
 
-      {!canChallenge && (
-        <Text style={s.hint}>Sign in to challenge friends. You can still save this run.</Text>
-      )}
+          <View style={s.grid}>
+            {stats.map((st) => (
+              <View key={st.label} style={s.stat}>
+                <Text style={s.statLabel}>{st.label}</Text>
+                <Text style={s.statValue}>
+                  {st.value}
+                  {st.unit ? <Text style={s.statUnit}> {st.unit}</Text> : null}
+                </Text>
+              </View>
+            ))}
+          </View>
 
-      {/* Who can see this challenge. Only matters for "Save & Challenge"; "Save only" stays on this phone. */}
-      <View style={s.visWrap}>
-        <Text style={s.visLabel}>Who can see this challenge?</Text>
-        <View style={s.vis}>
-          <VisOption
-            icon="people-outline"
-            label="Friends only"
-            active={visibility === 'private'}
-            onPress={() => setVisibility('private')}
-          />
-          <VisOption
-            icon="globe-outline"
-            label="Public"
-            active={visibility === 'public'}
-            onPress={() => setVisibility('public')}
-          />
+          <View style={s.spacer} />
+
+          <Pressable
+            style={s.primary}
+            onPress={() => {
+              setNameIntent('challenge');
+              setNameOpen(true);
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="flash" size={20} color={colors.onPrimary} />
+            <Text style={s.primaryText}>Challenge your friends</Text>
+          </Pressable>
+          <Pressable
+            style={s.outline}
+            onPress={() => {
+              setNameIntent('save');
+              setNameOpen(true);
+            }}
+            accessibilityRole="button"
+          >
+            <Text style={s.outlineText}>Save without challenging</Text>
+          </Pressable>
+          <Pressable style={s.discard} onPress={() => setDiscardOpen(true)} accessibilityRole="button">
+            <Text style={s.discardText}>Discard activity</Text>
+          </Pressable>
         </View>
-        <Text style={s.visHelp}>
-          {visibility === 'public'
-            ? 'Anyone with the app can see and race this route.'
-            : 'Only your friends can see and race this route.'}
-        </Text>
-      </View>
+      </ScrollView>
 
-      <Pressable style={s.primary} onPress={() => onSaveAndChallenge(finalName, visibility)}>
-        <Text style={s.primaryText}>Save & Challenge</Text>
-        <Ionicons name={canChallenge ? 'arrow-forward' : 'lock-closed'} size={20} color={colors.onPrimary} />
-      </Pressable>
-      <View style={s.row}>
-        <Pressable style={s.secondary} onPress={() => onSave(finalName)}>
-          <Ionicons name="save" size={18} color={colors.primary} />
-          <Text style={s.secondaryText}>Save only</Text>
-        </Pressable>
-        <Pressable style={s.discard} onPress={onDiscard}>
-          <Ionicons name="trash" size={18} color={colors.primary} />
-          <Text style={s.secondaryText}>Discard</Text>
-        </Pressable>
-      </View>
-      </View>
-    </View>
-  );
-}
-
-/** One side of the Friends only / Public switch. */
-function VisOption({
-  icon,
-  label,
-  active,
-  onPress,
-}: {
-  icon: 'people-outline' | 'globe-outline';
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={[s.visBtn, active && s.visBtnOn]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-    >
-      <Ionicons name={icon} size={16} color={colors.primary} />
-      <Text style={s.visText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Stat({ value, unit, label }: { value: string; unit: string; label: string }) {
-  return (
-    <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text style={s.statValue}>{value}<Text style={s.statUnit}>{unit}</Text></Text>
-      <Text style={s.statLabel}>{label}</Text>
+      <NameRunModal
+        visible={nameOpen}
+        onClose={() => setNameOpen(false)}
+        initialName={runName ?? ''}
+        onSave={(name) => {
+          setNameOpen(false);
+          setRunName(name);
+          if (nameIntent === 'challenge') setStep('send');
+          else onSave(name);
+        }}
+      />
+      <DiscardSheet visible={discardOpen} onKeep={() => setDiscardOpen(false)} onDiscard={onDiscard} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20 },
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: { flexGrow: 1, paddingHorizontal: 20 },
   inner: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  close: { alignSelf: 'flex-start', marginBottom: 24 },
-  title: { fontSize: 44, fontWeight: '800', color: colors.primary },
-  sub: { fontSize: 17, color: colors.text, marginBottom: 22 },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.bg },
-  map: { height: 190 },
-  stats: { flexDirection: 'row', paddingVertical: 14 },
+  title: { fontSize: 44, fontWeight: '800', color: colors.text },
+  sub: { fontSize: 16, color: colors.muted, marginTop: 4, marginBottom: 20 },
+  map: { height: MAP_HEIGHT, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.track },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, marginTop: 24 },
+  stat: { width: '50%', gap: 2 },
+  statLabel: { fontSize: 13, color: colors.muted },
   statValue: { fontSize: 28, fontWeight: '800', color: colors.text },
-  statUnit: { fontSize: 15, fontWeight: '600' },
-  statLabel: { fontSize: 12, color: colors.muted },
-  input: { marginTop: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, color: colors.text },
-  hint: { textAlign: 'center', color: colors.muted, fontSize: 13, marginBottom: 10 },
-  visWrap: { marginBottom: 12, alignItems: 'center' },
-  visLabel: { fontSize: 13, fontWeight: '600', color: colors.text, marginBottom: 8 },
-  vis: { flexDirection: 'row', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 24, padding: 4, gap: 4 },
-  visBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 20 },
-  visBtnOn: { backgroundColor: colors.lavender },
-  visText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  visHelp: { fontSize: 12, color: colors.muted, marginTop: 8, textAlign: 'center' },
-  primary: { height: 60, borderRadius: 30, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  primaryText: { color: colors.onPrimary, fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  secondary: { flex: 1, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  discard: { flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  secondaryText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  statUnit: { fontSize: 15, fontWeight: '600', color: colors.muted },
+  spacer: { flex: 1, minHeight: 24 },
+  primary: { height: 56, borderRadius: 28, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primaryText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
+  outline: { height: 56, borderRadius: 28, borderWidth: 1.5, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  outlineText: { color: colors.primary, fontSize: 17, fontWeight: '700' },
+  discard: { height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  discardText: { color: colors.behind, fontSize: 16, fontWeight: '700' },
 });

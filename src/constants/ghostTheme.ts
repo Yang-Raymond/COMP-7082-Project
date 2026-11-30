@@ -25,6 +25,7 @@ export const colors = {
   surface: '#ffffff', // white pills and cards that sit on the bg (e.g. GPS pill, Pause button)
   teal: '#2de0c0', // "ahead" banner background (dark text on top)
   alert: '#d32f2f', // GPS-lost banner background (light text on top)
+  scrim: 'rgba(42, 4, 18, 0.5)', // dimmed backdrop behind modals and bottom sheets
 };
 
 export const shadow = {
