@@ -3,9 +3,10 @@
 // or paused: GPS pill, a rounded map card with the user's path, a big timer, Distance / Pace / Elev. stats and
 // Stop / Pause controls. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
 // of it. If the GPS signal stays lost the recording ends and goes to the save screen with what was recorded
-// (as does Stop). After finishing, shows the RecordDoneScreen summary for the draft, which offers saving
+// (as does Stop). After finishing, shows the RecordDoneScreen summary for the draft, which offers challenging
+// friends (name the run, pick friends and an expiry; the run is then saved, uploaded and sent), saving it locally
 // (after naming the run) or discarding it (after confirming).
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import GhostMap from '../components/GhostMap';
@@ -27,15 +28,30 @@ import { RouteDraft, saveDraft, useRouteRecorder } from '../hooks/useRouteRecord
 import { formatDistance } from '../services/distance';
 import { formatClock, formatKm, formatPace } from '../services/format';
 import { uploadPendingRoutes } from '../services/routeSync';
+import { uploadRouteNow } from '../services/challengeRun';
+import { sendChallenge } from '../services/challenges';
+import { cleanError } from '../services/friends';
+import { deleteRoute, updateRoute } from '../services/storage';
+import { archiveRoute } from '../services/serverRoutes';
+import type { ChallengeChoice, ChallengeExpiry } from './SendChallengeScreen';
 import { colors } from '../constants/ghostTheme';
 import type { GhostMapHandle } from '../types/map';
-import type { RouteVisibility } from '../types/route';
+import type { RouteVisibility, SavedRoute } from '../types/route';
 import { showNotice } from '../services/dialog';
+
+const DAY_MS = 86_400_000;
+// Time until a challenge closes. The server allows at most 7 days from its own clock, so a full week computed
+// here could land a few ms past its limit (clock skew, request latency). The 1 week option stops a minute short.
+const EXPIRY_MS: Record<Exclude<ChallengeExpiry, 'public'>, number> = {
+  '24h': DAY_MS,
+  '3d': 3 * DAY_MS,
+  '1w': 7 * DAY_MS - 60_000,
+};
 
 /** Recorder state lives in AppShell so a run survives tab switches. */
 interface Props {
   rec: ReturnType<typeof useRouteRecorder>;
-  /** 3-2-1-GO countdown (also owned by AppShell). Recording starts when it reaches GO. */
+  /** 3-2-1-GO countdown. Recording starts when it reaches GO. */
   countdown: ReturnType<typeof useCountdown>;
   draft: RouteDraft | null;
   onDraft: (d: RouteDraft | null) => void;
@@ -78,12 +94,27 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
 
   const saving = useRef(false);
 
+  // The route already saved (and maybe uploaded) for the current draft by a challenge attempt. Kept so a retry
+  // after a failed send reuses it instead of saving a duplicate, and so backing out can clean it up.
+  const savedRef = useRef<SavedRoute | null>(null);
+  const serverIdRef = useRef<string | null>(null);
+  // The draft whose route is on the server. The send screen then locks its expiry. Holding
+  // the draft itself means a new or cleared draft automatically reads as "not uploaded".
+  const [uploadedDraft, setUploadedDraft] = useState<RouteDraft | null>(null);
+  const routeUploaded = draft !== null && uploadedDraft === draft;
+
+  // A new run, or a discarded/saved one, starts with no saved route
+  useEffect(() => {
+    savedRef.current = null;
+    serverIdRef.current = null;
+  }, [draft]);
+
   // "Save only" keeps the route on this phone. "Save & Challenge" also uploads it so others can race it.
   // `visibility` only matters for uploaded routes: 'public' = everyone with the app, 'private' = you and your friends.
   const save = async (name: string, upload = false, visibility: RouteVisibility = 'private') => {
     // A second tap while the first save is still writing would save (and upload) the run twice
     if (!draft || saving.current) return;
-        if (draft.points.length < 2) {
+    if (draft.points.length < 2) {
       showNotice(
         'Route not saved',
         "No GPS track was recorded, so this route can't be saved. Move around outdoors with a clear GPS signal and try again."
@@ -93,7 +124,20 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
     saving.current = true;
     console.log('[save]', { upload, ownerId: user?.id, visibility });
     try {
-      await saveDraft(draft, name, { upload, ownerId: user?.id, visibility });
+      const earlier = savedRef.current;
+      if (earlier) {
+        // A challenge attempt already saved this run: don't save it twice. "Save without challenging" means local
+        // only, so strip its upload fields and, if it already reached
+        // the server, delete the server copy.
+        const serverId = serverIdRef.current;
+        await updateRoute(earlier.id, { name, upload: undefined, clientId: undefined, visibility: undefined });
+        if (serverId) {
+          await archiveRoute(serverId).catch(() => {});
+          serverIdRef.current = null;
+        }
+      } else {
+        await saveDraft(draft, name, { upload, ownerId: user?.id, visibility });
+      }
     } finally {
       saving.current = false;
     }
@@ -101,6 +145,65 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
     onSaved();
     // Uploads in the background. If the server can't be reached now, the route stays pending and goes up later.
     if (upload) uploadPendingRoutes().catch(() => {});
+  };
+
+  /**
+   * "Challenge your friends": saves the run (once per draft), uploads it right away, then sends the challenge. The
+   * first attempt saves the draft with the chosen visibility (private for timed expiries, public for Public). A
+   * retry reuses that saved route, applying a changed name or visibility while it's still local. With friends
+   * chosen it calls sendChallenge (expiresAt omitted for Public). With none (Public only) it just posts the route.
+   * On success it clears the draft and goes Home. On failure it throws an Error with a readable message so the send
+   * screen can show it and let the user retry. The `saving` ref blocks double taps.
+   */
+  const challenge = async (name: string, { friendIds, expiry }: ChallengeChoice) => {
+    if (!draft || saving.current) return;
+    if (draft.points.length < 2) {
+      const msg = "No GPS track was recorded, so this route can't be saved.";
+      showNotice('Route not saved', msg);
+      throw new Error(msg);
+    }
+    saving.current = true;
+    try {
+      const visibility: RouteVisibility = expiry === 'public' ? 'public' : 'private';
+      let saved = savedRef.current;
+      if (!saved) {
+        saved = await saveDraft(draft, name, { upload: true, ownerId: user?.id, visibility });
+        savedRef.current = saved;
+      } else if (!serverIdRef.current) {
+        // Not on the server yet, so a changed name or visibility can still be applied
+        await updateRoute(saved.id, { name, visibility });
+      }
+      const serverId = await uploadRouteNow(saved.id);
+      serverIdRef.current = serverId;
+      setUploadedDraft(draft);
+      if (friendIds.length > 0) {
+        await sendChallenge({
+          routeId: serverId,
+          friendIds,
+          ...(expiry === 'public' ? {} : { expiresAt: Date.now() + EXPIRY_MS[expiry] }),
+        });
+      }
+      onDraft(null);
+      onSaved();
+    } catch (e) {
+      throw new Error(cleanError(e));
+    } finally {
+      saving.current = false;
+    }
+  };
+
+  /**
+   * Discards the draft. If a challenge attempt already saved it, removes that local route too and, when it had
+   * reached the server, archives it there.
+   */
+  const discard = async () => {
+    const saved = savedRef.current;
+    const serverId = serverIdRef.current;
+    if (saved) {
+      await deleteRoute(saved.id).catch(() => {});
+      if (serverId) await archiveRoute(serverId).catch(() => {});
+    }
+    onDraft(null);
   };
 
   // Countdown (3, 2, 1, GO): first, because the recorder is already running during GO.
@@ -112,11 +215,12 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
     return <RecordDoneScreen
       draft={draft}
       onSave={(name) => save(name)}
-      onDiscard={() => onDraft(null)}
+      onChallenge={challenge}
+      expiryLocked={routeUploaded}
+      onDiscard={discard}
     />;
   }
 
-  // Recording or paused: the shared activity layout.
   if (recording) {
     return (
       <View style={s.root}>

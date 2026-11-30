@@ -1,5 +1,5 @@
 // "Name your run" box: a centered card over a dimmed backdrop with a name field and a Save button. Tapping the
-// backdrop dismisses it. An empty name falls back to the current date and time. Used by the record summary screen.
+// backdrop dismisses it. An empty name falls back to the current date and time. Used by the record summary screen. It can start prefilled with a remembered name.
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import { colors } from '../constants/ghostTheme';
@@ -10,23 +10,25 @@ interface Props {
   onClose: () => void;
   /** Called once with the trimmed name, or a date-based default when the field is empty. */
   onSave: (name: string) => void;
+  /** Name the field starts with each time the box opens. */
+  initialName?: string;
 }
 
 /**
- * Modal asking for a run name. The form is mounted only while the modal is visible, so the input starts empty and
- * Save is enabled again every time it opens.
+ * Modal asking for a run name. The form is mounted only while the modal is visible, so the input starts with `initialName`
+ * (empty by default) and Save is enabled again every time it opens.
  */
-export default function NameRunModal({ visible, onClose, onSave }: Props) {
+export default function NameRunModal({ visible, onClose, onSave, initialName }: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {visible && <NameForm onClose={onClose} onSave={onSave} />}
+      {visible && <NameForm onClose={onClose} onSave={onSave} initialName={initialName} />}
     </Modal>
   );
 }
 
 /** The card itself. Save is disabled after the first press so a double tap can't save the run twice. */
-function NameForm({ onClose, onSave }: Omit<Props, 'visible'>) {
-  const [name, setName] = useState('');
+function NameForm({ onClose, onSave, initialName }: Omit<Props, 'visible'>) {
+  const [name, setName] = useState(initialName ?? '');
   const [submitted, setSubmitted] = useState(false);
 
   const submit = () => {
@@ -38,7 +40,6 @@ function NameForm({ onClose, onSave }: Omit<Props, 'visible'>) {
   return (
     <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-        {/* Inner Pressable swallows taps so touching the card doesn't dismiss the modal */}
         <Pressable style={s.card} onPress={() => {}}>
           <Text style={s.title}>Name your run</Text>
           <TextInput

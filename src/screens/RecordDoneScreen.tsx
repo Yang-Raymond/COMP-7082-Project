@@ -1,11 +1,13 @@
 // Post-recording summary ("Nice Work!"): a route preview map with start/end markers, a 2x2 stats grid (Time,
-// Distance, Avg Pace, Elev. Gained) and three actions: "Challenge your friends", "Save without
-// challenging" (saves locally) and "Discard activity" (opens a confirmation sheet).
+// Distance, Avg Pace, Elev. Gained) and three actions: "Challenge your friends" (name box, then the full-screen
+// SendChallengeScreen), "Save without challenging" (name box, then saves locally) and "Discard activity" (opens a
+// confirmation sheet).
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GhostMap from '../components/GhostMap';
+import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
 import NameRunModal from '../components/NameRunModal';
 import DiscardSheet from '../components/DiscardSheet';
 import { RouteDraft } from '../hooks/useRouteRecorder';
@@ -19,18 +21,27 @@ interface Props {
   draft: RouteDraft;
   /** Save the run locally under this name. */
   onSave: (name: string) => void;
+  /** Save the run under this name, upload it and send the challenge. Rejects with a readable Error on failure. */
+  onChallenge: (name: string, choice: ChallengeChoice) => Promise<void>;
+  /** True once the route is already on the server (a send failed after uploading), so its expiry is fixed. */
+  expiryLocked?: boolean;
   /** Drop the draft and return to the idle Record screen. */
   onDiscard: () => void;
 }
 
 /**
- * Shows the finished draft. Local state tracks which overlay is open: the name box or the
- * discard sheet. Discarding only happens after the user confirms in the sheet.
+ * Shows the finished draft. Local state tracks which overlay is open (the name box or the discard sheet), whether
+ * the name box is for saving or for challenging, and which step is showing: the summary or the full-screen send
+ * screen. The chosen name is remembered so closing the send screen and challenging again prefills it.
+ * Discarding only happens after the user confirms in the sheet.
  */
-export default function RecordDoneScreen({ draft, onSave, onDiscard }: Props) {
+export default function RecordDoneScreen({ draft, onSave, onChallenge, expiryLocked, onDiscard }: Props) {
   const insets = useSafeAreaInsets();
   const [nameOpen, setNameOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [step, setStep] = useState<'summary' | 'send'>('summary');
+  const [nameIntent, setNameIntent] = useState<'save' | 'challenge'>('save');
+  const [runName, setRunName] = useState<string | null>(null);
 
   const lastPoint = draft.points[draft.points.length - 1];
 
@@ -40,6 +51,18 @@ export default function RecordDoneScreen({ draft, onSave, onDiscard }: Props) {
     { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: '/km' },
     { label: 'Elev. Gained', value: String(Math.round(draft.elevationGainMeters)), unit: 'm' },
   ];
+
+  if (step === 'send' && runName !== null) {
+    return (
+      <SendChallengeScreen
+        draft={draft}
+        name={runName}
+        expiryLocked={expiryLocked}
+        onClose={() => setStep('summary')}
+        onSend={(choice) => onChallenge(runName, choice)}
+      />
+    );
+  }
 
   return (
     <View style={s.root}>
@@ -77,11 +100,25 @@ export default function RecordDoneScreen({ draft, onSave, onDiscard }: Props) {
 
           <View style={s.spacer} />
 
-          <Pressable style={s.primary} onPress={() => {}} accessibilityRole="button">
+          <Pressable
+            style={s.primary}
+            onPress={() => {
+              setNameIntent('challenge');
+              setNameOpen(true);
+            }}
+            accessibilityRole="button"
+          >
             <Ionicons name="flash" size={20} color={colors.onPrimary} />
             <Text style={s.primaryText}>Challenge your friends</Text>
           </Pressable>
-          <Pressable style={s.outline} onPress={() => setNameOpen(true)} accessibilityRole="button">
+          <Pressable
+            style={s.outline}
+            onPress={() => {
+              setNameIntent('save');
+              setNameOpen(true);
+            }}
+            accessibilityRole="button"
+          >
             <Text style={s.outlineText}>Save without challenging</Text>
           </Pressable>
           <Pressable style={s.discard} onPress={() => setDiscardOpen(true)} accessibilityRole="button">
@@ -93,9 +130,12 @@ export default function RecordDoneScreen({ draft, onSave, onDiscard }: Props) {
       <NameRunModal
         visible={nameOpen}
         onClose={() => setNameOpen(false)}
+        initialName={runName ?? ''}
         onSave={(name) => {
           setNameOpen(false);
-          onSave(name);
+          setRunName(name);
+          if (nameIntent === 'challenge') setStep('send');
+          else onSave(name);
         }}
       />
       <DiscardSheet visible={discardOpen} onKeep={() => setDiscardOpen(false)} onDiscard={onDiscard} />
