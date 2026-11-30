@@ -18,6 +18,7 @@ import { getLeaderboard, Leaderboard } from '../services/leaderboard';
 import { fetchRoute } from '../services/serverRoutes';
 import type { ChallengeDetailTarget } from '../types/challenge';
 import type { SavedRoute } from '../types/route';
+import { distanceUnit, formatElevation, useUnits } from '../services/units';
 
 interface Props {
   target: ChallengeDetailTarget;
@@ -25,6 +26,7 @@ interface Props {
   /** Race the loaded route. Only used for a To race challenge. */
   onStart: (route: SavedRoute) => void;
 }
+
 
 /**
  * The time for the third stat when the leaderboard can't supply the #1 time: the creator's time for To race and
@@ -61,6 +63,8 @@ export default function ChallengeDetailScreen({ target, onBack, onStart }: Props
   const { position } = useCurrentPosition();
   const challenge = target.challenge;
   const routeId = challenge.route.id;
+  useUnits();
+  
 
   // What the server returned for one route id. Tagging it with the id means a stale result is never shown for a
   // different challenge, and `loading` is simply "no result for the current id yet" (no setState needed to reset).
@@ -122,8 +126,8 @@ export default function ChallengeDetailScreen({ target, onBack, onStart }: Props
     body = (
       <>
         <View style={s.stats}>
-          <Stat label="Distance" value={`${formatKm(route.distanceMeters)} km`} />
-          <Stat label="Elev" value={`${Math.round(route.elevationGainMeters ?? 0)} m`} />
+          <Stat label="Distance" value={`${formatKm(route.distanceMeters)}${distanceUnit()}`} />
+          <Stat label="Elev" value={formatElevation(route.elevationGainMeters ?? 0)} />
           <Stat label={thirdLabel} value={thirdMs != null ? formatMinSec(thirdMs) : '–'} />
         </View>
 

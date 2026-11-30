@@ -15,6 +15,7 @@ import { maxElevation } from '../services/elevation';
 import { formatClock, formatKm, formatPace } from '../services/format';
 import { topSpeed } from '../services/speed';
 import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
+import { distanceUnit, formatElevation, useUnits } from '../services/units';
 
 /** Height (px) of the route preview map. */
 const MAP_HEIGHT = 180;
@@ -48,15 +49,23 @@ export default function RecordDoneScreen({ draft, onSave, onChallenge, expiryLoc
   const lastPoint = draft.points[draft.points.length - 1];
   const maxElev = maxElevation(draft.points);
   const top = topSpeed(draft.points, draft.activity);
+  const unit = distanceUnit();
+  const isMiles = unit === 'mi';
 
 
 const stats = [
   { label: 'Time', value: formatClock(draft.durationMs), unit: '' },
-  { label: 'Distance', value: formatKm(draft.distanceMeters), unit: 'km' },
-  { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: '/km' },
-  { label: 'Top Speed', value: top === null ? '--' : (top * 3.6).toFixed(1), unit: 'km/h' },
-  { label: 'Elev. Gained', value: String(Math.round(draft.elevationGainMeters)), unit: 'm' },
-  { label: 'Max Elev.', value: maxElev === null ? '--' : String(Math.round(maxElev)), unit: 'm' },
+  { label: 'Distance', value: formatKm(draft.distanceMeters), unit: distanceUnit() },
+  { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: `/ ${distanceUnit()}` },
+  { label: 'Top Speed',
+      value: top === null ? '--' : (top * (isMiles ? 2.23694 : 3.6)).toFixed(1),
+      unit: isMiles ? 'mph' : 'km/h', },
+  { label: 'Elev. Gained',
+      value: formatElevation(draft.elevationGainMeters).split(' ')[0],
+      unit: isMiles ? 'ft' : 'm', },
+  { label: 'Max Elev.',
+      value: maxElev === null ? '--' : formatElevation(maxElev).split(' ')[0],
+      unit: isMiles ? 'ft' : 'm', },
 ];
 
   if (step === 'send' && runName !== null) {

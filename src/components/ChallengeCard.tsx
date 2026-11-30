@@ -1,21 +1,31 @@
-// One route card on Explore. Collapsed: who, how far, and the time to beat. Expanded: the numbers and a Start button.
+// One challenge. Collapsed: who, how far, and the time to beat. Expanded: the numbers and a Start button.
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useAuthContext } from '../auth';
 import { colors, shadow } from '../constants/ghostTheme';
-import type { Info } from '../hooks/useSharedRoutes';
-import { formatKm, formatMinSec, timeAgo } from '../services/format';
-import { peekProfilePhoto } from '../services/profilePhoto';
+import type { Info } from '../hooks/useChallenges';
+import { formatKm, formatMinSec } from '../services/format';
+import { distanceUnit } from '../services/units';
 import type { SavedRoute } from '../types/route';
 import Avatar from './Avatar';
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
+/** "2h ago", "5m ago", "3d ago" */
+function timeAgo(ms: number) {
+  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
+
 interface Props {
   route: SavedRoute;
   mine: boolean;
   info?: Info;
+  /** Username of whoever made the route. The avatar shows them, not the route. */
+  owner?: string;
   away: string | null;
   expanded: boolean;
   onPress: () => void;
@@ -25,8 +35,7 @@ interface Props {
   onDelete?: () => void;
 }
 
-export default function ChallengeCard({ route: r, mine, info, away, expanded, onPress, onStart, onBoard, onDelete }: Props) {
-  const { user } = useAuthContext();
+export default function ChallengeCard({ route: r, mine, info, owner, away, expanded, onPress, onStart, onBoard, onDelete }: Props) {
   const activity = (r.activity ?? 'run') === 'bike' ? 'Bike' : 'Run';
   const byFriend = !mine && !!info?.byFriend && !!info.creator;
   const title = byFriend ? `${info!.creator} challenged you` : r.name;
@@ -39,15 +48,10 @@ export default function ChallengeCard({ route: r, mine, info, away, expanded, on
     .filter(Boolean)
     .join(' · ');
 
-  // The avatar is the person behind the challenge, not the route: you for your own routes, otherwise whoever
-  // made it. The route name is only a last resort when the creator isn't known.
-  const owner = mine ? user?.username : info?.creator;
-  const photo = mine && user ? peekProfilePhoto(user.id) : null;
-
   return (
     <Pressable style={[s.card, expanded && s.cardOn]} onPress={onPress}>
       <View style={s.head}>
-        <Avatar name={owner ?? r.name} size={40} photo={photo} />
+        <Avatar name={owner || '?'} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={s.title} numberOfLines={1}>{title}</Text>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>
@@ -66,7 +70,7 @@ export default function ChallengeCard({ route: r, mine, info, away, expanded, on
               <Text style={s.statLabel}>Distance</Text>
               <Text style={s.statValue}>
                 {formatKm(r.distanceMeters)}
-                <Text style={s.statUnit}> km</Text>
+                <Text style={s.statUnit}> {distanceUnit()}</Text>
               </Text>
             </View>
             <View style={s.stat}>

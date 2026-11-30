@@ -4,7 +4,6 @@ import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen, signOut, useAuthContext } from '../auth';
 import EditProfileModal from '../components/EditProfileModal';
-import PopoverMenu, { Anchor, MenuItem, ViewRef, measureAnchor } from '../components/PopoverMenu';
 import ProfileHeader from '../components/ProfileHeader';
 import RouteSketch from '../components/RouteSketch';
 import { colors } from '../constants/ghostTheme';
@@ -23,21 +22,21 @@ import {
 } from '../services/profilePhoto';
 import { onUploadsChanged } from '../services/routeSync';
 import { clearLastLocation, deleteRoutesForUser, getRoutes } from '../services/storage';
+import { distanceUnit } from '../services/units';
 import { SavedRoute } from '../types/route';
+import SettingsScreen from './SettingsScreen';
 
 type Section = 'pinned' | 'activities';
 
 export default function YouScreen() {
   const insets = useSafeAreaInsets();
   const { isSignedIn, user } = useAuthContext();
-  const root = useRef<ViewRef>(null);
-  const gear = useRef<ViewRef>(null);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [friendCount, setFriendCount] = useState(0);
   const [pinned, setPinned] = useState<string[]>([]);
   const [section, setSection] = useState<Section>('pinned');
   const [picking, setPicking] = useState(false);
-  const [settings, setSettings] = useState<Anchor | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -155,23 +154,6 @@ export default function YouScreen() {
     choosingPhoto.current = false;
   };
 
-  const settingsItems: MenuItem[] = [
-    ...(photoUri
-      ? [
-          {
-            label: 'Remove photo',
-            icon: 'trash-outline',
-            onPress: () =>
-              confirmAction('Remove your profile photo?', 'Your initial will show instead.', 'Remove', async () => {
-                await removeProfilePhoto(user.id).catch(() => {});
-                setPhoto(null);
-              }),
-          } satisfies MenuItem,
-        ]
-      : []),
-    { label: 'Sign out', icon: 'log-out-outline', separated: !!photoUri, onPress: () => signOut() },
-  ];
-
   const picker = (
     <View style={s.picker}>
       <View style={s.pickerHead}>
@@ -239,15 +221,30 @@ export default function YouScreen() {
       ))
     );
 
+  // Settings replace the whole tab (all hooks are above, so this early return is safe)
+  if (showSettings) {
+    return (
+      <SettingsScreen
+        userId={user.id}
+        onBack={() => setShowSettings(false)}
+        onLogout={() => signOut()}
+        onRemovePhoto={
+          photoUri
+            ? () =>
+                confirmAction('Remove your profile photo?', 'Your initial will show instead.', 'Remove', async () => {
+                  await removeProfilePhoto(user.id).catch(() => {});
+                  setPhoto(null);
+                })
+            : undefined
+        }
+      />
+    );
+  }
+
   return (
-    <View ref={root} style={[s.root, { paddingTop: insets.top + 8 }]}>
+    <View style={[s.root, { paddingTop: insets.top + 8 }]}>
       <View style={s.topRow}>
-        <Pressable
-          ref={gear}
-          hitSlop={8}
-          accessibilityLabel="Settings"
-          onPress={() => measureAnchor(gear.current, root.current, setSettings)}
-        >
+        <Pressable hitSlop={8} accessibilityLabel="Settings" onPress={() => setShowSettings(true)}>
           <Ionicons name="settings-outline" size={26} color={colors.primary} />
         </Pressable>
       </View>
@@ -287,14 +284,6 @@ export default function YouScreen() {
         {section === 'pinned' ? pinnedUI : activitiesUI}
       </ScrollView>
 
-      {settings && (
-        <PopoverMenu
-          anchor={settings}
-          items={settingsItems}
-          onClose={() => setSettings(null)}
-        />
-      )}
-
       <EditProfileModal
         visible={editing}
         initial={{ displayName: customName, bio }}
@@ -312,7 +301,7 @@ export default function YouScreen() {
         visible={confirmingDelete}
         transparent
         animationType="fade"
-        onRequestClose={() => !deletingAccount && setConfirmingDelete(false)}
+        onRequestClose={() =>{ if (!deletingAccount) setConfirmingDelete(false)}}
       >
         <View style={s.deleteBackdrop}>
           <View style={s.deleteCard} accessibilityRole="alert">
@@ -397,7 +386,7 @@ function Stats({ route }: { route: SavedRoute }) {
   return (
     <View style={s.stats}>
       <Stat label="Time" value={formatMinSec(route.durationMs)} unit="min" />
-      <Stat label="Distance" value={formatKm(route.distanceMeters)} unit="km" />
+      <Stat label="Distance" value={formatKm(route.distanceMeters)} unit={distanceUnit()} />
     </View>
   );
 }

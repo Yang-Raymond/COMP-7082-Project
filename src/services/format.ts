@@ -1,5 +1,8 @@
 // Small display helpers shared by the screens: clock and race times, running pace, distances, dates (including the default route name), and relative times
 // such as "2h ago" or "5h left", and the "To A, B +N" recipient naming used by the challenge cards. The relative-time helpers take an optional `now` so they can be unit tested.
+// Distances and paces follow the unit chosen in Settings (km or mi); see services/units.ts. The default is km.
+import { metersPerUnit } from './units';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Distance (m) below which formatPace shows a placeholder. */
 const MIN_PACE_METERS = 10;
@@ -21,18 +24,21 @@ export function formatMinSec(ms: number): string {
 }
 
 /**
- * Average pace as m:ss per km, e.g. 383000 ms over 1000 m -> "6:23". Returns "--:--" until at least
+ * Average pace as m:ss per km (or per mile), e.g. 383000 ms over 1000 m -> "6:23" in km. Returns "--:--" until at least
  * MIN_PACE_METERS have been covered or when no time has passed.
  */
 export function formatPace(ms: number, meters: number): string {
   if (meters < MIN_PACE_METERS || ms <= 0) return '--:--';
-  const secPerKm = Math.round(ms / 1000 / (meters / 1000));
-  return `${Math.floor(secPerKm / 60)}:${pad(secPerKm % 60)}`;
+  const secPerUnit = Math.round(ms / 1000 / (meters / metersPerUnit()));
+  return `${Math.floor(secPerUnit / 60)}:${pad(secPerUnit % 60)}`;
 }
 
-/** Meters as kilometres with two decimals and no unit, e.g. 4560 -> "4.56". */
+/**
+ * Meters as kilometres (or miles, when Settings says so) with two decimals and no unit, e.g. 4560 -> "4.56".
+ * Put distanceUnit() from services/units.ts next to it for the label.
+ */
 export function formatKm(meters: number): string {
-  return (meters / 1000).toFixed(2);
+  return (meters / metersPerUnit()).toFixed(2);
 }
 
 /** Default route name from a timestamp: local time, 24 h, zero-padded, e.g. "2026-11-28 14:05". */

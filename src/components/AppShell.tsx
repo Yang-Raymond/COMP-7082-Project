@@ -1,5 +1,3 @@
-// Owns auth gating, tab state, the record, save flow, the race flow and the challenge detail, and switches between the screens in src/screens/.
-// It loads shared routes and my challenges once and passes them down.
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { AuthProvider, SignInPrompt, useAuthContext } from '../auth';
@@ -19,8 +17,11 @@ import RaceScreen from '../screens/RaceScreen';
 import RecordScreen from '../screens/RecordScreen';
 import YouScreen from '../screens/YouScreen';
 import { showNotice } from '../services/dialog';
-import { fetchRoute } from '../services/serverRoutes';
+import { cleanError } from '../services/friends';
 import { setUploadAccount, uploadPendingRoutes } from '../services/routeSync';
+import { fetchRoute } from '../services/serverRoutes';
+import { getSettings } from '../services/settings';
+import { setUnits, useUnits } from '../services/units';
 import type { ChallengeDetailTarget, ToRaceChallenge } from '../types/challenge';
 import { SavedRoute } from '../types/route';
 import TabBar, { Tab } from './TabBar';
@@ -60,18 +61,32 @@ function Shell() {
   const [returnTab, setReturnTab] = useState<Tab | null>(null);
   const [raceRoute, setRaceRoute] = useState<SavedRoute | null>(null);
   const [challengeTab, setChallengeTab] = useState<ChallengeTab>('toRace');
-  const [detail, setDetail] = useState<ChallengeDetailTarget | null>(null);
+  const [challengeTarget, setChallengeTarget] = useState<ChallengeDetailTarget | null>(null);
 
   const rec = useRouteRecorder();
-  // The Record tab's 3-2-1-GO countdown lives here (like the recorder) so it survives re-renders.
-  const recCountdown = useCountdown({ onGo: () => { void rec.start(); } });
-  // Shared routes and who made them
+  const countdown = useCountdown({ onGo: rec.start });
+  // Routes other people shared and who made them: used by Explore and Friends
   const sharedRoutes = useSharedRoutes(session?.user?.id);
-  // My challenges (To race / Sent / Finished)
+  // The signed-in user's challenges (To race, Sent, Finished): used by the Challenges tab and its badge
   const challenges = useChallenges(session?.user?.id);
   // While racing a route that's on the server, tell the server so the route's creator sees "Live now"
   const racing = raceRoute?.upload;
   useLiveHeartbeat(racing?.state === 'done' ? racing.serverId : null);
+
+  // The chosen distance unit (km or mi): load it for this account, and re-render every screen when it changes
+  useUnits();
+  const myId = session?.user?.id;
+  useEffect(() => {
+    if (myId == null) {
+      setUnits('km');
+      return;
+    }
+    let live = true;
+    getSettings(myId).then((s) => live && setUnits(s.units));
+    return () => {
+      live = false;
+    };
+  }, [myId]);
   const [draft, setDraft] = useState<RouteDraft | null>(null);
 
   // Upload any "Save & Challenge" routes still waiting (saved while offline, or before the server was reachable):
@@ -112,41 +127,42 @@ function Shell() {
 
   const changeTab = (t: Tab) => {
     setRaceRoute(null);
-    setDetail(null);
+    setChallengeTarget(null);
     setReturnTab(null);
     setTab(t);
-    if (t === 'home') sharedRoutes.reload(); 
-    if (t === 'challenges') challenges.reload();
+    if (t === 'home' || t === 'friends') sharedRoutes.reload(); // pick up new routes from friends
+    if (t === 'challenges') challenges.reload(); // pick up new challenges
   };
-
-  // Cancelling before the race starts goes back to the challenge list and refreshes the challenges.
-  const exitRace = () => {
-    setRaceRoute(null);
-    setDetail(null);
-    challenges.reload();
-  };
-
-  // Start racing a challenge: fetch the route, then show the race screen. If the route can't be fetched, show an error and reload challenges.
-  const startChallenge = (c: ToRaceChallenge) =>
-    requireAuth('Sign in to race this challenge.', async () => {
-      try {
-        setRaceRoute(await fetchRoute(c.route.id));
-      } catch (e) {
-        showNotice('Challenges', e instanceof Error && e.message ? e.message : "Couldn't open this challenge.");
-        challenges.reload();
-      }
-    });
 
   const goSignIn = () => {
     setReturnTab(activeTab);
     dismissPrompt();
     setRaceRoute(null);
+    setChallengeTarget(null);
     setTab('you');
+  };
+
+  const startToRaceChallenge = async (c: ToRaceChallenge) => {
+    try {
+      const fullRoute = await fetchRoute(c.route.id);
+      setChallengeTarget(null);
+      setRaceRoute(fullRoute);
+    } catch (e) {
+      showNotice("Couldn't start challenge", cleanError(e, "Couldn't load this route."));
+    }
   };
 
   let content: React.ReactNode;
   if (raceRoute) {
-    content = <RaceScreen route={raceRoute} rec={rec} onExit={exitRace} onDone={() => changeTab('challenges')} onRunSaved={challenges.reload} />;
+    content = (
+      <RaceScreen
+        route={raceRoute}
+        rec={rec}
+        onExit={() => setRaceRoute(null)}
+        onDone={() => setRaceRoute(null)}
+        onRunSaved={() => challenges.reload()}
+      />
+    );
   } else if (activeTab === 'home') {
     content = (
       <HomeScreen
@@ -156,27 +172,36 @@ function Shell() {
         onRecord={() => changeTab('record')}
       />
     );
-  } else if (activeTab === 'challenges' && detail) {
-    content = (
-      <ChallengeDetailScreen
-        target={detail}
-        onBack={() => setDetail(null)}
-        onStart={(r) => requireAuth('Sign in to race this challenge.', () => setRaceRoute(r))}
-      />
-    );
   } else if (activeTab === 'challenges') {
-    content = (
+    content = challengeTarget ? (
+      <ChallengeDetailScreen
+        target={challengeTarget}
+        onBack={() => setChallengeTarget(null)}
+        onStart={(r) => {
+          setChallengeTarget(null);
+          setRaceRoute(r);
+        }}
+      />
+    ) : (
       <ChallengesScreen
         challenges={challenges}
         tab={challengeTab}
         onTabChange={setChallengeTab}
-        onOpen={setDetail}
-        onStart={startChallenge}
+        onOpen={setChallengeTarget}
+        onStart={startToRaceChallenge}
         onRecord={() => changeTab('record')}
       />
     );
   } else if (activeTab === 'record') {
-    content = <RecordScreen rec={rec} countdown={recCountdown} draft={draft} onDraft={setDraft} onSaved={() => changeTab('home')} />;
+    content = (
+      <RecordScreen
+        rec={rec}
+        countdown={countdown}
+        draft={draft}
+        onDraft={setDraft}
+        onSaved={() => changeTab('home')}
+      />
+    );
   } else if (activeTab === 'friends') {
     content = (
       <FriendsScreen
@@ -189,8 +214,13 @@ function Shell() {
     content = <YouScreen />;
   }
 
-  // Recording (including its countdown), reviewing a run, racing and the challenge detail are full-screen in the Figma
-  const fullScreen = rec.status !== 'idle' || recCountdown.count !== null || draft !== null || raceRoute !== null || (activeTab === 'challenges' && detail !== null);
+  // Recording, countdown, reviewing a run, challenge details and racing are full-screen in the Figma
+  const fullScreen =
+    rec.status !== 'idle' ||
+    countdown.count !== null ||
+    draft !== null ||
+    raceRoute !== null ||
+    (activeTab === 'challenges' && challengeTarget !== null);
 
   return (
     <PhoneFrame>

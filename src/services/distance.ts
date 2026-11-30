@@ -1,11 +1,15 @@
 // Geographic distance helpers: great-circle distance, route length, point-to-route distance and
-// distance formatting. Pure functions with no side effects.
+// distance formatting. Everything is pure except formatDistance, which follows the km/mi choice in Settings.
+import { getUnits } from './units';
+
 interface LatLng {
   lat: number;
   lng: number;
 }
 
 const EARTH_RADIUS_M = 6371000;
+const METERS_PER_MILE = 1609.344;
+const FEET_PER_METER = 3.28084;
 
 /** Great-circle distance between two points, in meters. */
 export function haversineDistance(a: LatLng, b: LatLng): number {
@@ -33,10 +37,15 @@ export function totalDistance(points: LatLng[]): number {
 }
 
 /**
- * Formats a distance in meters for display: whole meters below 1 km ("42 m"), otherwise
- * kilometers with two decimals ("1.25 km").
+ * Formats a distance in meters for display. In km: whole meters below 1 km ("42 m"), otherwise
+ * kilometers with two decimals ("1.25 km"). In miles: whole feet below a tenth of a mile ("300 ft"),
+ * otherwise miles with two decimals ("0.78 mi").
  */
 export function formatDistance(meters: number): string {
+  if (getUnits() === 'mi') {
+    const feet = meters * FEET_PER_METER;
+    return feet < 528 ? `${Math.round(feet)} ft` : `${(meters / METERS_PER_MILE).toFixed(2)} mi`;
+  }
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(2)} km`;
 }
 

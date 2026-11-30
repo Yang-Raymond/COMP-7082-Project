@@ -38,6 +38,7 @@ import { colors } from '../constants/ghostTheme';
 import type { GhostMapHandle } from '../types/map';
 import type { RouteVisibility, SavedRoute } from '../types/route';
 import { showNotice } from '../services/dialog';
+import { distanceUnit, formatElevation, useUnits } from '../services/units';
 
 const DAY_MS = 86_400_000;
 // Time until a challenge closes. The server allows at most 7 days from its own clock, so a full week computed
@@ -93,6 +94,7 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
   };
 
   const saving = useRef(false);
+  useUnits();
 
   // The route already saved (and maybe uploaded) for the current draft by a challenge attempt. Kept so a retry
   // after a failed send reuses it instead of saving a duplicate, and so backing out can clean it up.
@@ -252,9 +254,11 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
           <LiveStats
             timer={formatClock(rec.elapsedMs)}
             stats={[
-              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: 'km' },
-              { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: '/km' },
-              { label: 'Elev.', value: String(Math.round(rec.elevationGainMeters)), unit: 'm' },
+              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: distanceUnit() },
+              { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: `/ ${distanceUnit()}` },
+              { label: 'Elev.',
+                value: formatElevation(rec.elevationGainMeters).split(' ')[0],
+                unit: distanceUnit() === 'mi' ? 'ft' : 'm', },
             ]}
           />
 

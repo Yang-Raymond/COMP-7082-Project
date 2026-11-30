@@ -2,7 +2,7 @@
 // Empty: your recent searches. Typing: matching routes (with distance and time to beat) or, on the Places tab,
 // addresses and landmarks from Mapbox. Recent searches stay under the results.
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, shadow } from '../constants/ghostTheme';
@@ -10,19 +10,16 @@ import type { Info } from '../hooks/useSharedRoutes';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { formatKm, formatMinSec } from '../services/format';
 import { addRecent, clearRecents, getRecents } from '../services/recentSearches';
+import { distanceUnit, metersPerUnit } from '../services/units';
 import type { LatLng } from '../types/map';
 import type { SavedRoute } from '../types/route';
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
-const DISTANCES: { label: string; km: number | null }[] = [
-  { label: 'Under 1 km', km: 1 },
-  { label: 'Under 3 km', km: 3 },
-  { label: 'Under 5 km', km: 5 },
-  { label: 'Under 10 km', km: 10 },
-  { label: 'Any distance', km: null },
-];
+// Choices are in whatever unit is set (km or mi), so "3" means 3 km or 3 miles
+const DISTANCES: { km: number | null }[] = [{ km: 1 }, { km: 3 }, { km: 5 }, { km: 10 }, { km: null }];
+const labelFor = (v: number | null) => (v == null ? 'Any distance' : `Under ${v} ${distanceUnit()}`);
 
 type Place = { id: string; name: string; detail: string; lat: number; lng: number };
 
@@ -99,7 +96,7 @@ export default function SearchScreen({
       .filter((r) => r.name.toLowerCase().includes(q) || (infoOf(r)?.creator ?? '').toLowerCase().includes(q))
       .map((r) => ({ r, d: isLive && position && r.points[0] ? haversineDistance(position, r.points[0]) : null }))
       // Without a live location we can't measure, so nothing is hidden by distance
-      .filter((x) => km == null || x.d == null || x.d <= km * 1000);
+      .filter((x) => km == null || x.d == null || x.d <= km * metersPerUnit());
     list.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity) || a.r.name.localeCompare(b.r.name));
     return list;
   }, [q, routes, infoOf, isLive, position, km]);
@@ -146,7 +143,7 @@ export default function SearchScreen({
     onSubmitQuery(text);
   };
 
-  const distLabel = DISTANCES.find((d) => d.km === km)?.label ?? 'Any distance';
+  const distLabel = labelFor(km);
 
   return (
     <View style={[s.root, { paddingTop: insets.top + 12 }]}>
@@ -189,8 +186,8 @@ export default function SearchScreen({
       {menuOpen && (
         <View style={[s.menu, shadow]}>
           {DISTANCES.map((d) => (
-            <Pressable key={d.label} style={s.menuItem} onPress={() => { setKm(d.km); setMenuOpen(false); }}>
-              <Text style={[s.menuText, d.km === km && { fontWeight: '700', color: colors.primary }]}>{d.label}</Text>
+            <Pressable key={String(d.km)} style={s.menuItem} onPress={() => { setKm(d.km); setMenuOpen(false); }}>
+              <Text style={[s.menuText, d.km === km && { fontWeight: '700', color: colors.primary }]}>{labelFor(d.km)}</Text>
               {d.km === km && <Ionicons name="checkmark" size={16} color={colors.primary} />}
             </Pressable>
           ))}
@@ -201,7 +198,7 @@ export default function SearchScreen({
         {tab === 'routes' && q.length > 0 && (
           results.length === 0 ? (
             <Text style={s.empty}>
-              {km != null && isLive ? `No routes found under ${km} km. Try a wider distance.` : 'No routes found.'}
+              {km != null && isLive ? `No routes found under ${km} ${distanceUnit()}. Try a wider distance.` : 'No routes found.'}
             </Text>
           ) : (
             results.map(({ r, d }) => (
@@ -209,7 +206,7 @@ export default function SearchScreen({
                 <View style={{ flex: 1 }}>
                   <Text style={s.cardTitle} numberOfLines={1}>{r.name}</Text>
                   <Text style={s.cardSub} numberOfLines={1}>
-                    {[`${formatKm(r.distanceMeters)} km`, d != null ? `${formatDistance(d)} away` : null].filter(Boolean).join(' · ')}
+                    {[`${formatKm(r.distanceMeters)} ${distanceUnit()}`, d != null ? `${formatDistance(d)} away` : null].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 <Text style={s.cardTime}>{formatMinSec(r.durationMs)}</Text>
