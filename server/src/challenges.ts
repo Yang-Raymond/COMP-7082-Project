@@ -1,6 +1,7 @@
 // A challenge is a route its creator has sent to friends, so each route has at most one challenge.
 // POST /challenges  sends a route to friends: the first send creates the challenge (and sets its deadline),
 //                   later sends add recipients to the same challenge.
+//                   Newly added recipients get a push notification (unless they muted the sender), see push.ts.
 // GET /challenges  returns the toRace, sent and finished challenges.
 // A recipient's part is settled by POST /routes/:id/runs (routes.ts), which fills challenge_recipients when they
 // finish a race on the route before the deadline. Terminated races are not counted.
@@ -8,6 +9,7 @@ import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import type { PoolClient } from "pg";
 import { pool } from "./db";
+import { notifyUsers, usernameOf } from "./push";
 import { requireUser } from "./requireUser";
 import { CAN_SEE } from "./routes";
 
@@ -42,6 +44,41 @@ const NOT_EXPIRED = `(c.expires_at IS NULL OR c.expires_at > now())`;
  * otherwise. A brand-new challenge whose recipients were all just added is open.
  */
 const IS_OPEN = `(${NOT_EXPIRED} AND EXISTS (SELECT 1 FROM challenge_recipients o WHERE o.route_id = c.route_id AND o.raced_at IS NULL))`;
+
+/**
+ * Pushes "X challenged you on <route>" to the newly added recipients, skipping anyone who has muted the sender.
+ * A recipient's mute lives in the column of the sender-recipient friendship that belongs to the recipient. Never throws.
+ */
+async function notifyNewRecipients(senderId: number, routeId: number, recipientIds: number[]): Promise<void> {
+  try {
+    if (recipientIds.length === 0) return;
+    const { rows } = await pool.query<{ recipient_id: number }>(
+      `SELECT r.recipient_id
+         FROM unnest($2::int[]) AS r(recipient_id)
+         JOIN friendships f
+           ON f.status = 'accepted'
+          AND ((f.requester_id = $1 AND f.addressee_id = r.recipient_id)
+            OR (f.addressee_id = $1 AND f.requester_id = r.recipient_id))
+        WHERE NOT (CASE WHEN f.requester_id = r.recipient_id THEN f.requester_muted ELSE f.addressee_muted END)`,
+      [senderId, recipientIds]
+    );
+    const [name, route] = await Promise.all([
+      usernameOf(senderId),
+      pool.query<{ name: string }>("SELECT name FROM routes WHERE id = $1", [routeId]),
+    ]);
+    await notifyUsers(
+      rows.map((r) => r.recipient_id),
+      "newChallenges",
+      {
+        title: "New challenge",
+        body: `${name} challenged you on ${route.rows[0]?.name ?? "a route"}`,
+        data: { type: "challenge", routeId: String(routeId) },
+      }
+    );
+  } catch (e) {
+    console.error("challenge notification failed:", e);
+  }
+}
 
 /**
  * POST /challenges
@@ -125,11 +162,17 @@ challengesRouter.post("/", async (req: Request, res: Response) => {
     const added = await client.query(
       `INSERT INTO challenge_recipients (route_id, recipient_id)
        SELECT $1::int, unnest($2::int[])
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT DO NOTHING
+       RETURNING recipient_id`,
       [routeId, friends.rows.map((f) => f.other_id)]
     );
     await client.query("COMMIT");
     res.status(created ? 201 : 200).json({ id: String(routeId), added: added.rowCount ?? 0 });
+    void notifyNewRecipients(
+      me,
+      routeId,
+      added.rows.map((r: { recipient_id: number }) => r.recipient_id)
+    );
   } catch (e) {
     failure = e as Error;
     await client?.query("ROLLBACK").catch(() => {});

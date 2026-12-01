@@ -1,3 +1,7 @@
+// The app's shell: owns the tab state, the record -> save flow, the race flow and the sign-in gate, and switches
+// between the screens in src/screens/. It also loads per-account settings (units, notification preferences),
+// keeps the "challenge ending soon" reminders in step with the To race list, and opens the right tab when a
+// push notification is tapped (see services/notifications.ts).
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { AuthProvider, SignInPrompt, useAuthContext } from '../auth';
@@ -6,6 +10,7 @@ import { useChallenges } from '../hooks/useChallenges';
 import { useCountdown } from '../hooks/useCountdown';
 import { LocationProvider } from '../hooks/useCurrentPosition';
 import { useLiveHeartbeat } from '../hooks/useLiveHeartbeat';
+import { usePushNotifications } from '../hooks/usePushNotifications';
 import { RouteDraft, useRouteRecorder } from '../hooks/useRouteRecorder';
 import { useSharedRoutes } from '../hooks/useSharedRoutes';
 import ChallengeDetailScreen from '../screens/ChallengeDetailScreen';
@@ -18,9 +23,10 @@ import RecordScreen from '../screens/RecordScreen';
 import YouScreen from '../screens/YouScreen';
 import { showNotice } from '../services/dialog';
 import { cleanError } from '../services/friends';
+import { syncExpiringReminders, type PushPayload } from '../services/notifications';
 import { setUploadAccount, uploadPendingRoutes } from '../services/routeSync';
 import { fetchRoute } from '../services/serverRoutes';
-import { getSettings } from '../services/settings';
+import { refreshNotificationPrefs, setNotificationPrefs, useNotificationPrefs, DEFAULT_SETTINGS, getSettings } from '../services/settings';
 import { setUnits, useUnits } from '../services/units';
 import type { ChallengeDetailTarget, ToRaceChallenge } from '../types/challenge';
 import { SavedRoute } from '../types/route';
@@ -76,18 +82,53 @@ function Shell() {
   // The chosen distance unit (km or mi): load it for this account, and re-render every screen when it changes
   useUnits();
   const myId = session?.user?.id;
+  // Notification preferences come from the server. The shared store lets this file react to the Settings toggles
+  const { expiringSoon } = useNotificationPrefs();
   useEffect(() => {
     if (myId == null) {
       setUnits('km');
+      setNotificationPrefs(DEFAULT_SETTINGS.notifications);
       return;
     }
     let live = true;
     getSettings(myId).then((s) => live && setUnits(s.units));
+    refreshNotificationPrefs(myId);
     return () => {
       live = false;
     };
   }, [myId]);
+
+  // Keep the local "challenge ends in 6 hours" reminders in step with the To race list and the toggle
+  const { toRace } = challenges;
+  useEffect(() => {
+    if (myId != null) syncExpiringReminders(toRace, expiringSoon);
+  }, [myId, toRace, expiringSoon]);
   const [draft, setDraft] = useState<RouteDraft | null>(null);
+
+  const changeTab = (t: Tab) => {
+    setRaceRoute(null);
+    setChallengeTarget(null);
+    setReturnTab(null);
+    setTab(t);
+    if (t === 'home' || t === 'friends') sharedRoutes.reload(); // pick up new routes from friends
+    if (t === 'challenges') challenges.reload(); // pick up new challenges
+  };
+
+  const openFromPush = (p: PushPayload) => {
+    if (p.type === 'friendRequest') {
+      changeTab('friends');
+    } else {
+      setChallengeTab('toRace');
+      changeTab('challenges');
+    }
+  };
+
+  // Push notifications: register this phone, open the right tab on a tap, refresh badges when one arrives
+  usePushNotifications({
+    userId: myId,
+    onOpen: openFromPush,
+    onReceive: () => challenges.reload(),
+  });
 
   // Upload any "Save & Challenge" routes still waiting (saved while offline, or before the server was reachable):
   // when the app starts signed in, when someone signs in, and whenever the app comes back to the foreground
@@ -124,15 +165,6 @@ function Shell() {
       </PhoneFrame>
     );
   }
-
-  const changeTab = (t: Tab) => {
-    setRaceRoute(null);
-    setChallengeTarget(null);
-    setReturnTab(null);
-    setTab(t);
-    if (t === 'home' || t === 'friends') sharedRoutes.reload(); // pick up new routes from friends
-    if (t === 'challenges') challenges.reload(); // pick up new challenges
-  };
 
   const goSignIn = () => {
     setReturnTab(activeTab);

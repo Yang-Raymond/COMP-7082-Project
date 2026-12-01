@@ -127,3 +127,21 @@ CREATE TABLE IF NOT EXISTS challenge_recipients (
 
 -- Challenges that haven't been raced yet
 CREATE INDEX IF NOT EXISTS idx_challenge_recipients_pending ON challenge_recipients (recipient_id) WHERE raced_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  token      TEXT        PRIMARY KEY,
+  user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  platform   VARCHAR(10),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_tokens_user ON push_tokens (user_id);
+
+-- Which notifications each user wants. No row means "use these defaults" (they match DEFAULT_SETTINGS in the app).
+CREATE TABLE IF NOT EXISTS notification_prefs (
+  user_id         INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  new_challenges  BOOLEAN NOT NULL DEFAULT TRUE,
+  record_taken    BOOLEAN NOT NULL DEFAULT TRUE,
+  expiring_soon   BOOLEAN NOT NULL DEFAULT FALSE,
+  friend_requests BOOLEAN NOT NULL DEFAULT TRUE
+);

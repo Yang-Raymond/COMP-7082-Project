@@ -52,3 +52,5 @@ AGENTS.md
 CLAUDE.md
 
 !server/ca.pem
+google-services.json
+/keys

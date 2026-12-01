@@ -1,10 +1,12 @@
 // Settings: distance units, notifications, and log out. Opens from the gear on the You tab.
+// If the phone's notification permission is off, the Notifications page says so and links to system settings.
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../constants/ghostTheme';
 import { useSettings } from '../hooks/useSettings';
+import { getPushPermission, type PushPermission } from '../services/notifications';
 import type { NotificationPrefs } from '../services/settings';
 
 interface Props {
@@ -48,9 +50,15 @@ function ToggleRow({ label, sub, value, onChange, last }: { label: string; sub?:
 
 export default function SettingsScreen({ userId, onBack, onLogout, onRemovePhoto }: Props) {
   const insets = useSafeAreaInsets();
-  const { settings, update } = useSettings(userId);
+  const { settings, update, error } = useSettings(userId);
+  const [permission, setPermission] = useState<PushPermission>('unavailable');
   const [page, setPage] = useState<'main' | 'notifications'>('main');
   const n = settings.notifications;
+
+  // Check the phone's notification permission whenever the Notifications page opens
+  useEffect(() => {
+    if (page === 'notifications') getPushPermission().then(setPermission);
+  }, [page]);
   const setN = (k: keyof NotificationPrefs) => (v: boolean) => update({ notifications: { [k]: v } });
 
   if (page === 'notifications') {
@@ -58,6 +66,15 @@ export default function SettingsScreen({ userId, onBack, onLogout, onRemovePhoto
       <View style={[s.root, { paddingTop: insets.top + 12 }]}>
         <Header title="Notifications" onBack={() => setPage('main')} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+          {permission === 'denied' && (
+            <View style={s.notice}>
+              <Text style={s.noticeText}>Notifications are turned off for GhostRacer on this phone, so none will arrive.</Text>
+              <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button" hitSlop={8}>
+                <Text style={s.noticeLink}>Open settings</Text>
+              </Pressable>
+            </View>
+          )}
+          {error ? <Text style={s.errorText}>{error}</Text> : null}
           <Text style={s.section}>Races</Text>
           <View style={s.card}>
             <ToggleRow label="New challenges" sub="When a friend challenges you" value={n.newChallenges} onChange={setN('newChallenges')} />
@@ -136,6 +153,10 @@ const s = StyleSheet.create({
   segBtn: { minWidth: 44, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   segOn: { backgroundColor: '#fff' },
   segText: { fontSize: 13, color: colors.muted },
+  notice: { backgroundColor: colors.warningBg, borderColor: colors.warningBorder, borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 8, gap: 6 },
+  noticeText: { fontSize: 13, color: colors.warning },
+  noticeLink: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  errorText: { fontSize: 13, color: colors.behind, marginTop: 8 },
   logout: { alignSelf: 'center', paddingVertical: 14, paddingHorizontal: 24 },
   logoutText: { fontSize: 15, fontWeight: '700', color: colors.text },
 });
