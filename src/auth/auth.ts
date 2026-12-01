@@ -1,3 +1,5 @@
+// Talks to the Express server for accounts: sign up, log in, log out (JWT kept in SecureStore), password reset, and
+// authedApi() for every other call that needs the logged-in user. Other code can hook into log out with onBeforeSignOut().
 // Install: npx expo install expo-secure-store
 // .env:    EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:4000   (not localhost; your phone can't reach that)
 //          or run `npm run tunnel` in server/ to set it to a public URL when the LAN IP doesn't work
@@ -93,7 +95,21 @@ export async function signIn(email: string, password: string): Promise<void> {
   notify(session);
 }
 
+// Cleanup callbacks that need the login token
+const beforeSignOut = new Set<() => Promise<void>>();
+
+/** Registers cleanup that runs while the user is still logged in, before signOut() deletes the login token.
+ *  A callback that fails is ignored, so it can never block logging out. Returns a function that unregisters it. */
+export function onBeforeSignOut(callback: () => Promise<void>): () => void {
+  beforeSignOut.add(callback);
+  return () => {
+    beforeSignOut.delete(callback);
+  };
+}
+
+/** Logs out: runs the onBeforeSignOut callbacks, then deletes the token and tells the app. */
 export async function signOut(): Promise<void> {
+  await Promise.allSettled([...beforeSignOut].map((cb) => Promise.resolve().then(cb)));
   await store.del(TOKEN_KEY);
   notify(null);
 }

@@ -1,6 +1,9 @@
+// Friends: list friends, incoming requests and suggestions, send/accept/decline friend requests, remove or mute a
+// friend, and read friends' routes and the feed. Sending a request also pushes a notification to the addressee (see push.ts).
 import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { pool } from "./db";
+import { notifyUsers, usernameOf } from "./push";
 import { requireUser } from "./requireUser";
 
 export const friendsRouter = Router();
@@ -107,6 +110,13 @@ friendsRouter.post(
     try {
       await pool.query("INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2)", [uid(req), targetId]);
       res.status(201).json({ ok: true });
+      void usernameOf(uid(req)).then((name) =>
+        notifyUsers([targetId], "friendRequests", {
+          title: "New friend request",
+          body: `${name} sent you a friend request`,
+          data: { type: "friendRequest" },
+        })
+      );
     } catch (e: any) {
       if (e?.code === "23505") {
         return res.status(409).json({ error: "You're already friends, or a request is already pending." });

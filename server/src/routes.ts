@@ -1,6 +1,7 @@
 // Route saving. The phone uploads a finished recording; the server keeps the route's path and the
 // creator's run with its per-point times, so the route can be raced as a ghost later.
 // Finishing a race on a route also settles the caller's part of it as a challenge, if its creator sent it to them (see challenges.ts).
+// When a run beats other people's personal best on the route, those people get a "record taken" push (see push.ts).
 // Uploads are safe to retry: the phone sends its own clientId (a UUID), and sending the same one twice
 // returns the route that's already saved instead of making a copy (sequence diagram 6).
 // GET /routes/:id/ghosts lists the runs the app replays as ghosts when racing a route (all challenge people, or the top runners).
@@ -9,6 +10,7 @@
 import { Router, type Request, type Response } from "express";
 import type { PoolClient } from "pg";
 import { pool } from "./db";
+import { notifyUsers, usernameOf } from "./push";
 import { requireUser } from "./requireUser";
 
 export const routesRouter = Router();
@@ -542,6 +544,41 @@ routesRouter.post("/:id/delete", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Pushes "X beat your time on <route>" to everyone this run just passed. Someone counts as passed when their
+ * best non-flagged time is slower than the new run (newMs < best) and the runner's previous best was missing or
+ * no faster than theirs (prevBest >= best), so a person is told once per overtake, not on every later fast run.
+ * The runner is never notified. Never throws.
+ */
+async function notifyOvertaken(runnerId: number, routeId: number, newMs: number, prevBest: number | null): Promise<void> {
+  try {
+    const { rows } = await pool.query<{ user_id: number }>(
+      `SELECT user_id
+         FROM (SELECT user_id, MIN(duration_ms) AS best
+                 FROM runs WHERE route_id = $1 AND user_id <> $2 AND NOT flagged
+                GROUP BY user_id) b
+        WHERE $3::int < b.best AND ($4::int IS NULL OR $4::int >= b.best)`,
+      [routeId, runnerId, newMs, prevBest]
+    );
+    if (rows.length === 0) return;
+    const [name, route] = await Promise.all([
+      usernameOf(runnerId),
+      pool.query<{ name: string }>("SELECT name FROM routes WHERE id = $1", [routeId]),
+    ]);
+    await notifyUsers(
+      rows.map((r) => r.user_id),
+      "recordTaken",
+      {
+        title: "Record taken",
+        body: `${name} beat your time on ${route.rows[0]?.name ?? "a route"}`,
+        data: { type: "record", routeId: String(routeId) },
+      }
+    );
+  } catch (e) {
+    console.error("record-taken notification failed:", e);
+  }
+}
+
 // POST /routes/:id/runs — save a finished race on a route you can see (yours or someone else's) and answer with
 // your rank. The points are required: the fastest run is the route's ghost, so every run needs its path.
 routesRouter.post("/:id/runs", async (req: Request, res: Response) => {
@@ -593,6 +630,12 @@ routesRouter.post("/:id/runs", async (req: Request, res: Response) => {
     if (!visible.rowCount) return res.status(404).json({ error: "Route not found." });
 
     await client.query("BEGIN");
+    // The runner's best before this run, so we can tell afterwards whose record this run newly beat
+    const prev = await client.query<{ best: number | null }>(
+      `SELECT MIN(duration_ms)::int AS best FROM runs WHERE route_id = $1 AND user_id = $2 AND NOT flagged`,
+      [routeId, me]
+    );
+    const prevBest = prev.rows[0]?.best ?? null;
     const run = await client.query<{ id: number }>(
       `INSERT INTO runs (user_id, route_id, duration_ms, started_at)
        VALUES ($1, $2, $3, to_timestamp($4::float8 / 1000)) RETURNING id`,
@@ -613,6 +656,8 @@ routesRouter.post("/:id/runs", async (req: Request, res: Response) => {
       [me, routeId, run.rows[0].id, Math.round(durationMs)]
     );
     await client.query("COMMIT");
+
+    void notifyOvertaken(me, routeId, Math.round(durationMs), prevBest);
 
     // Your place: how many people have a strictly faster best time, plus one
     const { rows } = await client.query(

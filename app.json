@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.darealiferatsteam.GhostRacer"
     },
     "android": {
+      "googleServicesFile": "./google-services.json",
       "package": "com.darealiferatsteam.GhostRacer",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -38,6 +39,7 @@
         }
       ],
       "expo-secure-store",
+      "expo-notifications",
       "expo-font",
       "expo-image",
       "expo-status-bar",
