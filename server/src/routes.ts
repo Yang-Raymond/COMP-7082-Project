@@ -298,7 +298,7 @@ routesRouter.get("/shared", async (req: Request, res: Response) => {
   try {
     const { rows } = await pool.query<RouteRow>(
       `${SELECT_ROUTES}
-       WHERE r.status = 'active' AND ${CAN_SEE}
+       WHERE r.status = 'active' AND r.creator_id <> $2 AND ${CAN_SEE}
        ORDER BY r.created_at DESC, r.id DESC
        LIMIT $1`,
       [50, res.locals.userId]
