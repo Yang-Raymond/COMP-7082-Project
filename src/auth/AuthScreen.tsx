@@ -13,11 +13,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../constants/ghostTheme';
-import { friendlyAuthError, signIn, signUp } from './auth';
+import { checkUsernameAvailable, friendlyAuthError, signIn, signUp } from './auth';
 import AuthField from './AuthField';
 import { A } from './authTheme.ts';
 import ForgotPasswordScreen from './ForgotPasswordScreen';
-import { checkUsernameAvailable, signInWithGoogle } from './pendingBackend';
+import { signInWithGoogle } from './pendingBackend';
 
 type Mode = 'signin' | 'signup';
 type NameState = 'idle' | 'checking' | 'available' | 'taken';
