@@ -51,13 +51,15 @@ export default function YouScreen() {
   const userId = user?.id;
 
   useEffect(() => {
-    const loadRoutes = () => getRoutes().then((r) => setRoutes([...r].sort((a, b) => b.createdAt - a.createdAt)));
+    // Phone storage is shared by every account that signs in here, so keep only this account's routes
+    const loadRoutes = () =>
+      getRoutes().then((r) => setRoutes(r.filter((x) => x.ownerId === userId).sort((a, b) => b.createdAt - a.createdAt)));
     loadRoutes();
     getFriends().then((f) => setFriendCount(f.length));
     getPinnedIds().then(setPinned);
     // Uploads finish in the background, so re-read the routes to show "Uploaded" without leaving the tab
     return onUploadsChanged(loadRoutes);
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (userId == null) return;
