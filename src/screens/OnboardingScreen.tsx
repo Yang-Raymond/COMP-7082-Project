@@ -1,9 +1,24 @@
+// Onboarding: the intro pages shown before sign-in. Page 1 is a live Mapbox map of a sample route (GhostMap),
+// page 2 is a head-to-head score card. "Get started" and "I already have an account" open the AuthScreen.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useRef, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  ScrollView,
+  ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen } from '../auth';
+import GhostMap from '../components/GhostMap';
+import { DEMO_ROUTE } from '../constants/demoRoute';
 import { colors } from '../constants/ghostTheme';
+import type { MapGhost } from '../types/map';
 
 // Palette taken from the Figma frames. Move into ghostTheme if you want them app-wide.
 const MAROON = '#5B0A24';
@@ -24,26 +39,19 @@ const PAGES = [
   },
 ];
 
-// Stylised stand-in for the map in Figma. Swap for an exported image when you have one.
+// Dummy ghost for the onboarding preview only: a fixed marker partway along the sample route. No race is running.
+const DUMMY_GHOST: MapGhost = { id: 'dummy-ghost', name: 'Ghost', position: DEMO_ROUTE[40], highlight: true };
+
+/**
+ * Onboarding map: a live Mapbox map of the sample route, fitted to the hero card, with one dummy ghost on it.
+ * It's not interactive, and pointerEvents="none" on its wrapper lets the horizontal paging ScrollView keep the swipe gesture.
+ * The "time to beat" card sits on top of the map.
+ */
 function MapHero() {
   return (
     <View style={s.hero}>
-      <View style={[s.road, { top: 40, left: 0, right: 0, height: 2 }]} />
-      <View style={[s.road, { top: 110, left: 0, right: 0, height: 2 }]} />
-      <View style={[s.road, { top: 180, left: 0, right: 0, height: 2 }]} />
-      <View style={[s.road, { left: 70, top: 0, bottom: 0, width: 2 }]} />
-      <View style={[s.road, { left: 170, top: 0, bottom: 0, width: 2 }]} />
-      <View style={[s.road, { left: 250, top: 0, bottom: 0, width: 2 }]} />
-
-      <View style={[s.route, { left: 34, top: 150, width: 5, height: 160 }]} />
-      <View style={[s.route, { left: 34, top: 150, width: 160, height: 5 }]} />
-      <View style={[s.route, { left: 189, top: 62, width: 5, height: 93 }]} />
-
-      <View style={s.you}>
-        <View style={s.youDot} />
-        <View style={s.youTag}>
-          <Text style={s.youTagText}>You</Text>
-        </View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <GhostMap path={DEMO_ROUTE} ghosts={[DUMMY_GHOST]} fitPath interactive={false} showUser={false} showEndpoints />
       </View>
 
       <View style={s.beatCard}>
@@ -59,6 +67,7 @@ function MapHero() {
   );
 }
 
+/** One racer line in the score card. `highlight` gives it the mint background and an indent. */
 function Row({ name, score, highlight, avatar }: { name: string; score: string; highlight?: boolean; avatar: React.ReactNode }) {
   return (
     <View style={[s.row, highlight ? s.rowHighlight : { marginRight: 20 }, highlight && { marginLeft: 20 }]}>
@@ -69,19 +78,24 @@ function Row({ name, score, highlight, avatar }: { name: string; score: string; 
   );
 }
 
+/** Second onboarding page's graphic: a head-to-head score card with three sample racers. */
 function ScoreHero() {
   return (
     <View style={[s.hero, s.scoreHero]}>
-      <Row name="Jin" score="4–2" avatar={<Ionicons name="logo-discord" size={22} color="#fff" />} />
+      <Row name="Jin" score="4–2" avatar={<Text style={s.initial}>J</Text>} />
       <Row name="Russell" score="7–7" highlight avatar={<Text style={s.initial}>R</Text>} />
       <Row name="Raymond" score="1–1" avatar={<Text style={s.initial}>R</Text>} />
     </View>
   );
 }
 
+/**
+ * First-run screen: two swipeable intro pages, then "Get started" (sign up) or "I already have an account" (sign in).
+ * Pages page through a horizontal ScrollView; the dots track the page the user lands on after a swipe.
+ */
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const [auth, setAuth] = useState<null | 'signup' | 'signin'>(null);
@@ -91,10 +105,12 @@ export default function OnboardingScreen() {
 
   const last = page === PAGES.length - 1;
 
+  /** Updates the current page after a swipe settles, using the scroll offset and the page width. */
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (width) setPage(Math.round(e.nativeEvent.contentOffset.x / width));
   };
 
+  /** "Next" scrolls to the following page; on the last page it opens the sign-up form instead. */
   const next = () => {
     if (last) return setAuth('signup');
     scroller.current?.scrollTo({ x: width * (page + 1), animated: true });
@@ -148,12 +164,6 @@ const s = StyleSheet.create({
   brand: { paddingHorizontal: 20, fontSize: 16, fontWeight: '800', letterSpacing: 0.4, color: INK, marginBottom: 28 },
 
   hero: { height: 286, borderRadius: 20, overflow: 'hidden', backgroundColor: '#E9EDF3' },
-  road: { position: 'absolute', backgroundColor: '#FFFFFF' },
-  route: { position: 'absolute', backgroundColor: '#0A7CFF', borderRadius: 3 },
-  you: { position: 'absolute', left: 182.5, top: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  youDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#0A7CFF', borderWidth: 3, borderColor: '#fff' },
-  youTag: { backgroundColor: INK, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
-  youTagText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   beatCard: {
     position: 'absolute', left: 14, right: 14, bottom: 14, backgroundColor: '#fff', borderRadius: 16,
     paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
