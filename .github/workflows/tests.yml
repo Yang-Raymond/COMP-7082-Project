@@ -28,6 +28,9 @@ jobs:
           docker compose up -d --build --wait db
           docker compose exec -T db createdb -U ghostracer ghostracer_test
 
+      - name: Install app dependencies
+        run: npm ci
+
       - name: Install server dependencies
         run: npm ci --prefix server
 
