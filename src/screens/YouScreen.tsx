@@ -99,9 +99,9 @@ export default function YouScreen() {
     const message = `Race my ghost on GhostRacer! Find me at @${user.username}.`;
     try {
       await Share.share({ message });
-    } catch (e) {
-      // Web throws when the browser can't share; cancelling the share sheet isn't an error
-      if (!(e instanceof Error && e.name === 'AbortError')) showNotice('Share profile', message);
+    } catch {
+      // Cancelling the share sheet doesn't throw, so any error means sharing failed. Show the message instead
+      showNotice('Share profile', message);
     }
   };
 

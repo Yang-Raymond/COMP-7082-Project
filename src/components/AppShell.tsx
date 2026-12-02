@@ -3,7 +3,7 @@
 // keeps the "challenge ending soon" reminders in step with the To race list, and opens the right tab when a
 // push notification is tapped (see services/notifications.ts).
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { AuthProvider, SignInPrompt, useAuthContext } from '../auth';
 import { colors } from '../constants/ghostTheme';
 import { useChallenges } from '../hooks/useChallenges';
@@ -31,25 +31,6 @@ import { setUnits, useUnits } from '../services/units';
 import type { ChallengeDetailTarget, ToRaceChallenge } from '../types/challenge';
 import { SavedRoute } from '../types/route';
 import TabBar, { Tab } from './TabBar';
-
-function PhoneFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.lavender, alignItems: 'center' }}>
-      <View
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: 430,
-          backgroundColor: colors.bg,
-          overflow: 'hidden',
-          ...(Platform.OS === 'web' ? { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border } : {}),
-        }}
-      >
-        {children}
-      </View>
-    </View>
-  );
-}
 
 export default function AppShell() {
   return (
@@ -149,20 +130,20 @@ function Shell() {
 
   if (loading) {
     return (
-      <PhoneFrame>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={colors.primary} size="large" />
         </View>
-      </PhoneFrame>
+      </View>
     );
   }
 
   // Not signed in: always onboarding. Signing out lands here too.
   if (!session) {
     return (
-      <PhoneFrame>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <OnboardingScreen />
-      </PhoneFrame>
+      </View>
     );
   }
 
@@ -255,10 +236,10 @@ function Shell() {
     (activeTab === 'challenges' && challengeTarget !== null);
 
   return (
-    <PhoneFrame>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1 }}>{content}</View>
       {!fullScreen && <TabBar tab={activeTab} onChange={changeTab} badges={{ challenges: challenges.toRaceCount }} />}
       {prompt && <SignInPrompt reason={prompt.reason} onSignIn={goSignIn} onCancel={dismissPrompt} />}
-    </PhoneFrame>
+    </View>
   );
 }

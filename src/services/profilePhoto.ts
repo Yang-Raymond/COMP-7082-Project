@@ -11,13 +11,13 @@ const key = (userId: number) => `ghost-racer:profile-photo:${userId}`;
 const folder = () => new Directory(Paths.document, 'profile-photos');
 
 // The last photo URI seen for each user. Lets the You tab draw the photo straight away each time it
-// opens, and is the only place a web photo is kept (until the page reloads).
+// opens.
 const known = new Map<number, string | null>();
 
 // An app built before the picker was added has no native code for it, and loading the picker's
 // JavaScript then is a fatal error that try/catch can't stop. So check this first, and load the
 // picker with import() inside the functions instead of at the top, so those builds still start.
-const pickerAvailable = () => Platform.OS === 'web' || requireOptionalNativeModule('ExponentImagePicker') != null;
+const pickerAvailable = () => requireOptionalNativeModule('ExponentImagePicker') != null;
 
 /** The photo URI last seen for this user, without waiting for storage. Null if none is known yet. */
 export function peekProfilePhoto(userId: number): string | null {
@@ -26,7 +26,6 @@ export function peekProfilePhoto(userId: number): string | null {
 
 /** This user's saved photo, or null if there isn't one or its file has gone. */
 export async function getProfilePhoto(userId: number): Promise<string | null> {
-  if (Platform.OS === 'web') return peekProfilePhoto(userId);
   const name = await readJSON<string>(key(userId));
   const file = name ? new File(folder(), name) : null;
   const uri = file?.exists ? file.uri : null;
@@ -77,7 +76,6 @@ export async function recoverPickedPhoto(userId: number): Promise<string | null>
 /** Forgets this user's photo and deletes its file. */
 export async function removeProfilePhoto(userId: number): Promise<void> {
   known.set(userId, null);
-  if (Platform.OS === 'web') return;
   const name = await readJSON<string>(key(userId));
   await writeJSON(key(userId), null);
   if (name) deleteQuietly(new File(folder(), name));
@@ -85,12 +83,6 @@ export async function removeProfilePhoto(userId: number): Promise<void> {
 
 // Copies the picker's file into documents (the picker leaves it in a cache folder the system may empty)
 async function savePicked(userId: number, picked: string): Promise<string> {
-  // Web can't keep files, so there the photo lasts until the page is reloaded
-  if (Platform.OS === 'web') {
-    known.set(userId, picked);
-    return picked;
-  }
-
   let copied: File | null = null;
   try {
     const dir = folder();

@@ -1,7 +1,7 @@
 // Add friends: search by @handle, or pick someone you may know. Opens from the round "add" button on Friends.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthContext } from '../auth';
 import Avatar from '../components/Avatar';
@@ -121,7 +121,6 @@ export default function AddFriendsScreen({ suggestions, friends, onBack }: Props
   );
 }
 
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {};
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
@@ -129,7 +128,7 @@ const s = StyleSheet.create({
   headerSide: { width: 40 },
   headerTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.primary, backgroundColor: '#fff', paddingHorizontal: 16 },
-  input: { flex: 1, height: '100%', fontSize: 14, color: colors.text, ...noOutline },
+  input: { flex: 1, height: '100%', fontSize: 14, color: colors.text },
   label: { fontSize: 10, letterSpacing: 0.8, color: colors.muted, marginTop: 18, marginBottom: 6 },
   empty: { fontSize: 14, color: colors.muted, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },

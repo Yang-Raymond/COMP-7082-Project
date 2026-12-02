@@ -1,4 +1,4 @@
-// Platform-neutral helpers for persisted locations, shared by storage.ts and storage.web.ts.
+// Platform-neutral helpers for persisted locations, used by storage.ts.
 import type { LatLng } from '../types/map';
 
 /** Parses a stored JSON location, returning null for missing, malformed or out-of-range values. */

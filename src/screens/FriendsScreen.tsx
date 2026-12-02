@@ -1,7 +1,7 @@
 // Friends tab: requests, your friends, and a button to add people.
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthContext } from '../auth';
 import Avatar from '../components/Avatar';
@@ -383,7 +383,6 @@ function FriendProfile({
   );
 }
 
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {};
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -403,7 +402,7 @@ const s = StyleSheet.create({
     borderColor: '#8E8AAE',
     backgroundColor: '#fff',
   },
-  searchInput: { flex: 1, height: '100%', fontSize: 14, color: colors.text, ...noOutline },
+  searchInput: { flex: 1, height: '100%', fontSize: 14, color: colors.text },
 
   section: { paddingHorizontal: 20, marginTop: 20 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },

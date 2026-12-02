@@ -117,7 +117,7 @@ let syncQueue: Promise<void> = Promise.resolve();
 async function runReminderSync(toRace: ToRaceChallenge[], enabled: boolean): Promise<void> {
   try {
     await cancelReminders();
-    if (!enabled || Platform.OS === 'web') return;
+    if (!enabled) return;
     const now = Date.now();
     for (const c of toRace) {
       if (c.expiresAt == null) continue;

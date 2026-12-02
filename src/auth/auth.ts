@@ -4,7 +4,6 @@
 // .env:    EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:4000   (not localhost; your phone can't reach that)
 //          or run `npm run tunnel` in server/ to set it to a public URL when the LAN IP doesn't work
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 import { getGoogleIdToken, googleSignOut } from './google';
 
 // Drop a trailing slash so paths don't end up as "//auth/signup"
@@ -16,21 +15,11 @@ export const isAuthConfigured = Boolean(API_URL);
 export type AuthUser = { id: number; username: string; email: string; points: number };
 export type Session = { token: string; user: AuthUser };
 
-// SecureStore only works on iOS/Android. In the browser, fall back to localStorage.
-const ls = () => (globalThis as any).localStorage as Storage | undefined;
+// Thin wrapper over SecureStore (the JWT lives in the device keychain/keystore).
 const store = {
-  get: (k: string): Promise<string | null> =>
-    Platform.OS === 'web'
-      ? Promise.resolve(ls()?.getItem(k) ?? null)
-      : SecureStore.getItemAsync(k),
-  set: (k: string, v: string): Promise<void> =>
-    Platform.OS === 'web'
-      ? Promise.resolve(void ls()?.setItem(k, v))
-      : SecureStore.setItemAsync(k, v),
-  del: (k: string): Promise<void> =>
-    Platform.OS === 'web'
-      ? Promise.resolve(void ls()?.removeItem(k))
-      : SecureStore.deleteItemAsync(k),
+  get: (k: string): Promise<string | null> => SecureStore.getItemAsync(k),
+  set: (k: string, v: string): Promise<void> => SecureStore.setItemAsync(k, v),
+  del: (k: string): Promise<void> => SecureStore.deleteItemAsync(k),
 };
 
 const listeners = new Set<(s: Session | null) => void>();

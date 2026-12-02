@@ -1,10 +1,9 @@
-// Per-account app settings. Distance units are kept on this phone (SecureStore, or localStorage in the browser).
+// Per-account app settings. Distance units are kept on this phone (SecureStore).
 // Notification preferences live on the server (it decides who gets a push), so the server copy is the source of
 // truth. A copy is also saved on the phone so the Settings screen has something to show before the server answers.
 // A shared in-memory store lets every screen see the current notification preferences.
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 import { authedApi } from '../auth/auth';
 
 export type Units = 'km' | 'mi';
@@ -31,12 +30,11 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const key = (userId: number) => `ghostracer_settings_${userId}`;
-const ls = () => (globalThis as any).localStorage as Storage | undefined;
 
 /** Reads the settings saved on this phone (units, plus the cached notification preferences). Never throws. */
 export async function getSettings(userId: number): Promise<Settings> {
   try {
-    const raw = Platform.OS === 'web' ? (ls()?.getItem(key(userId)) ?? null) : await SecureStore.getItemAsync(key(userId));
+    const raw = await SecureStore.getItemAsync(key(userId));
     const saved = raw ? JSON.parse(raw) : {};
     return {
       units: saved.units === 'mi' ? 'mi' : 'km',
@@ -52,8 +50,7 @@ export async function getSettings(userId: number): Promise<Settings> {
 export async function saveSettings(userId: number, settings: Settings): Promise<void> {
   try {
     const raw = JSON.stringify(settings);
-    if (Platform.OS === 'web') ls()?.setItem(key(userId), raw);
-    else await SecureStore.setItemAsync(key(userId), raw);
+    await SecureStore.setItemAsync(key(userId), raw);
   } catch {
 
   }

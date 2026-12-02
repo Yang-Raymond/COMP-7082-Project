@@ -1,5 +1,5 @@
-// Shared props for the GhostMap component. Both the native (Mapbox) and web
-// variants (GhostMap.tsx / GhostMap.web.tsx) implement this same interface.
+// Shared props for the GhostMap component. Implemented by the native (Mapbox)
+// GhostMap.tsx.
 import type { Ref } from 'react';
 
 export interface LatLng {
@@ -25,9 +25,9 @@ export interface MapPin {
 
 /** Provides methods to control the map programmatically */
 export interface GhostMapHandle {
-  /** Move the camera back onto `center` */
+  /** Move the camera onto `center` and keep following it until the user pans. */
   recenter: () => void;
-  /** Animate the camera to show the whole `points` path */
+  /** Animate the camera to show the whole `points` path (also stops following). */
   fitTo: (points: LatLng[]) => void;
 }
 
@@ -35,7 +35,7 @@ export interface GhostMapHandle {
 export interface GhostMapProps {
   /** Ref to the map handle. */
   ref?: Ref<GhostMapHandle>;
-  /** Camera center and user-dot position. null/undefined while no location is known yet. */
+  /** Camera center and user-dot position; the camera follows it while the follow lock is on. null/undefined while no location is known yet. */
   center?: LatLng | null;
   /** Route polyline to draw. */
   path?: LatLng[];
@@ -59,4 +59,6 @@ export interface GhostMapProps {
   pins?: MapPin[];
   /** Called with the pin's id when a pin is tapped. */
   onPinPress?: (id: string) => void;
+  /** Called with the follow-lock state whenever it changes (and once on mount). */
+  onFollowChange?: (following: boolean) => void;
 }
