@@ -1,6 +1,7 @@
 // Explore screen: map with a search bar and filter chips (All, Run, Ride, Friends, Public), plus a bottom sheet listing nearby routes.
 // Public shows other people's public routes. Tapping a lit chip turns it off; All clears both groups.
 // Every listed route gets a pin at its start. Tapping a pin or a card selects the route (draws it and zooms to fit).
+// Picking a place in search drops a location pin on it; a new place replaces it and selecting a route clears it.
 // The selected card expands to show Distance, Time to beat and a Start button; tapping it again collapses it.
 // The list has your own routes (from this phone) plus routes shared with you by the server (public + friends').
 // Above the cards is a "Challenged you" section showing who recently raced your routes.
@@ -26,7 +27,7 @@ import { cleanError } from '../services/friends';
 import type { RecentChallenge } from '../services/recentChallenges';
 import { archiveRoute, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
-import type { GhostMapHandle } from '../types/map';
+import type { GhostMapHandle, LatLng } from '../types/map';
 import { ActivityType, SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
 import SearchScreen from './SearchScreen';
@@ -69,6 +70,7 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   const [activity, setActivity] = useState<ActivityType | null>(null);
   const [audience, setAudience] = useState<Audience | null>(null);
   const [searching, setSearching] = useState(false);
+  const [place, setPlace] = useState<LatLng | null>(null);
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const { position, isLive } = useCurrentPosition();
 
@@ -122,9 +124,10 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
     [visible]
   );
 
-  /** Highlights a route and zooms the map to fit it. */
+  /** Highlights a route, removes any searched-place pin and zooms the map to fit the route. */
   const selectRoute = (r: SavedRoute) => {
     setSelectedId(r.id);
+    setPlace(null);
     mapRef.current?.fitTo(r.points);
   };
 
@@ -189,9 +192,10 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
     selectRoute(r);
   };
 
-  /** A place was picked in search: close search and show the area around it. */
+  /** A place was picked in search: close search, drop a pin on it (replacing any earlier one) and show the area around it. */
   const pickPlace = ({ lat, lng }: { lat: number; lng: number }) => {
     setSearching(false);
+    setPlace({ lat, lng });
     const d = 0.004; // about 450 m each way
     mapRef.current?.fitTo([
       { lat: lat - d, lng: lng - d },
@@ -286,7 +290,7 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
     ? 'No ghosts around yet'
     : `${visible.length} ${visible.length === 1 ? 'challenge' : 'challenges'} nearby`;
 
-  const map = <GhostMap ref={mapRef} center={position} showUser={isLive} pins={pins} onPinPress={onPinPress} path={selected?.points} onFollowChange={setFollowing} />;
+  const map = <GhostMap ref={mapRef} center={position} showUser={isLive} pins={pins} placePin={place} onPinPress={onPinPress} path={selected?.points} onFollowChange={setFollowing} />;
 
   if (board) return <LeaderboardScreen routeId={board.id} routeName={board.name} onBack={() => setBoard(null)} />;
 

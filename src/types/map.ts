@@ -57,6 +57,8 @@ export interface GhostMapProps {
   interactive?: boolean;
   /** Pins to draw */
   pins?: MapPin[];
+  /** A searched place, drawn as a map pin whose tip sits on the coordinate. */
+  placePin?: LatLng | null;
   /** Called with the pin's id when a pin is tapped. */
   onPinPress?: (id: string) => void;
   /** Called with the follow-lock state whenever it changes (and once on mount). */
