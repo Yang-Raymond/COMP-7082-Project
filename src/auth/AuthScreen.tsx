@@ -1,5 +1,7 @@
+// Combined sign-in / sign-up screen: email + password, "Continue with Google", and links to password reset.
+// A brand-new Google user is sent on to GoogleUsernameScreen to pick a username.
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,14 +15,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../constants/ghostTheme';
-import { checkUsernameAvailable, friendlyAuthError, signIn, signUp } from './auth';
+import { friendlyAuthError, signIn, signInWithGoogle, signUp } from './auth';
 import AuthField from './AuthField';
-import { A } from './authTheme.ts';
+import { A } from './authTheme';
 import ForgotPasswordScreen from './ForgotPasswordScreen';
-import { signInWithGoogle } from './pendingBackend';
+import GoogleUsernameScreen from './GoogleUsernameScreen';
+import UsernameBadge from './UsernameBadge';
+import { useUsernameAvailability } from './useUsernameAvailability';
 
 type Mode = 'signin' | 'signup';
-type NameState = 'idle' | 'checking' | 'available' | 'taken';
 
 // Fill these in; the links do nothing while empty.
 const TERMS_URL = '';
@@ -51,6 +54,7 @@ function strength(pw: string): 0 | 1 | 2 | 3 {
 const STRENGTH_LABEL = ['', 'Weak', 'Good', 'Perfect!'];
 const STRENGTH_COLOR = ['', A.red, A.amber, A.green];
 
+/** Renders the form for the current mode and switches to the forgot-password or Google username screens when needed. */
 export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }: Props) {
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -60,35 +64,13 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
-  const [nameState, setNameState] = useState<NameState>('idle');
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
 
   const isSignIn = mode === 'signin';
   const level = strength(password);
+  const nameState = useUsernameAvailability(username, !isSignIn);
 
-  // Debounced "is this username free?" check. Stays idle if the backend call isn't built yet.
-  useEffect(() => {
-    if (isSignIn) return;
-    const name = username.trim();
-    if (name.length < 3) {
-      setNameState('idle');
-      return;
-    }
-    let cancelled = false;
-    setNameState('checking');
-    const t = setTimeout(async () => {
-      try {
-        const free = await checkUsernameAvailable(name);
-        if (!cancelled) setNameState(free ? 'available' : 'taken');
-      } catch {
-        if (!cancelled) setNameState('idle');
-      }
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [username, isSignIn]);
-
+  /** Email form: checks the fields, then signs in or signs up. The session change updates the app. */
   const submit = async () => {
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
@@ -118,14 +100,16 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
     }
   };
 
+  /** Google button: signs in a known account, moves a new user to the username step, or does nothing on cancel. */
   const google = async () => {
     setBusy(true);
     setError(null);
     try {
-      await signInWithGoogle();
-      onSuccess?.();
+      const result = await signInWithGoogle();
+      if (result.status === 'signedIn') onSuccess?.();
+      else if (result.status === 'needsUsername') setGoogleToken(result.idToken);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : friendlyAuthError(e));
+      setError(friendlyAuthError(e)); // maps known server messages, otherwise shows the error's own text
     } finally {
       setBusy(false);
     }
@@ -140,17 +124,9 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
     return <ForgotPasswordScreen onBack={() => setForgot(false)} />;
   }
 
-  const nameBadge =
-    nameState === 'checking' ? (
-      <ActivityIndicator size="small" color={A.muted} />
-    ) : nameState === 'available' ? (
-      <View style={s.badge}>
-        <Ionicons name="checkmark" size={13} color={A.green} />
-        <Text style={[s.badgeText, { color: A.green }]}>Available</Text>
-      </View>
-    ) : nameState === 'taken' ? (
-      <Text style={[s.badgeText, { color: A.red }]}>Taken</Text>
-    ) : undefined;
+  if (googleToken) {
+    return <GoogleUsernameScreen idToken={googleToken} onBack={() => setGoogleToken(null)} onSuccess={onSuccess} />;
+  }
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -169,7 +145,11 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
           <Text style={s.title}>{isSignIn ? 'Welcome back' : 'Create your account'}</Text>
         </View>
 
-        <Pressable style={({ pressed }) => [s.google, pressed && { opacity: 0.7 }]} onPress={google} disabled={busy}>
+        <Pressable style={({ pressed }) => [s.google, pressed && { opacity: 0.7 }]} onPress={google}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={isSignIn ? 'Continue with Google' : 'Sign up with Google'}
+        >
           <Ionicons name="logo-google" size={18} color="#4285F4" />
           <Text style={s.googleText}>{isSignIn ? 'Continue with Google' : 'Sign up with Google'}</Text>
         </Pressable>
@@ -187,7 +167,7 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
             maxLength={50}
             value={username}
             onChangeText={setUsername}
-            right={nameBadge}
+            right={<UsernameBadge state={nameState} />}
           />
         )}
         <AuthField
@@ -276,8 +256,6 @@ const s = StyleSheet.create({
   line: { flex: 1, height: 1, backgroundColor: A.segOff },
   dividerText: { fontSize: 11, color: A.muted },
 
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
   forgot: { fontSize: 12, fontWeight: '700', color: A.maroon },
 
   segments: { flexDirection: 'row', gap: 4 },

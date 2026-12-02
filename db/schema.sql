@@ -71,6 +71,11 @@ ALTER TABLE routes ADD COLUMN IF NOT EXISTS elevation_gain_m REAL;
 ALTER TABLE routes ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
 ALTER TABLE run_points ADD COLUMN IF NOT EXISTS alt_m REAL;
 
+-- Google sign-in (POST /auth/google). google_sub is Google's stable user id. A NULL password_hash
+-- means a Google-only account (it can still set a password through the forgot-password flow).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(255) UNIQUE;
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+
 -- Route visibility: 'public' = everyone with the app, 'private' = the creator and accepted friends.
 -- Default is private so routes saved before this column existed are not exposed by accident.
 ALTER TABLE routes ADD COLUMN IF NOT EXISTS visibility VARCHAR(10) NOT NULL DEFAULT 'private'
