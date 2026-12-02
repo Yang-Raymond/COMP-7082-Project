@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { A } from './authTheme';
 
 interface Props extends Omit<TextInputProps, 'style'> {
@@ -58,6 +58,5 @@ const s = StyleSheet.create({
     height: '100%',
     fontSize: 14,
     color: A.ink,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
 });

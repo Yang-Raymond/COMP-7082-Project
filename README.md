@@ -9,7 +9,7 @@ Ghost Racer is a mobile-first Expo app for recording a route, saving it locally,
 - Saves completed routes locally so they can be reused later
 - Lets you search and filter saved routes by type and name
 - Races a saved route again with a live ahead/behind comparison
-- Displays the route and current location on a map for native and web builds
+- Displays the route and current location on a map
 - Requires sign-in/sign-up for challenge access via Supabase auth
 
 ## Tech stack
@@ -45,7 +45,6 @@ Ghost Racer is a mobile-first Expo app for recording a route, saving it locally,
    ```
 
 4. Choose a platform:
-   - Press `w` for web
    - Press `a` for Android
    - Press `i` for iOS
    - Or scan the QR code with Expo Go on a device
@@ -69,7 +68,6 @@ src/
     AppShell.tsx
     BottomSheet.tsx
     GhostMap.tsx
-    GhostMap.web.tsx
     TabBar.tsx
   constants/
     ghostTheme.ts
@@ -93,7 +91,6 @@ src/
     ghostCompare.ts
     gpxExport.ts
     storage.ts
-    storage.web.ts
   types/
     gps.ts
     route.ts
@@ -103,7 +100,7 @@ src/
 
 ### Top-level project files
 
-- `package.json` — Defines the Expo app metadata, dependencies, and npm scripts such as `start`, `web`, `android`, and `ios`.
+- `package.json` — Defines the Expo app metadata, dependencies, and npm scripts such as `start`, `android`, and `ios`.
 - `app.json` — Expo application configuration, including app name, bundle ID, and platform launch settings.
 - `babel.config.js` — Babel setup used by Expo and the project path aliases.
 - `tsconfig.json` — TypeScript compiler configuration and project path rules.
@@ -119,7 +116,7 @@ src/
 ### `src/auth` files
 
 - `src/auth/auth.ts` — Core Supabase authentication helpers for sign up, sign in, sign out, session lookup, and friendly error messages.
-- `src/auth/supabase.ts` — Creates the Supabase client, reads env variables, and configures auth persistence for web and native.
+- `src/auth/supabase.ts` — Creates the Supabase client, reads env variables, and configures auth persistence.
 - `src/auth/useAuth.ts` — Hook that subscribes to Supabase session changes and exposes the current auth state to the app.
 - `src/auth/AuthContext.tsx` — Global authentication provider that decides whether a user is signed in and when a prompt should block protected actions.
 - `src/auth/AuthScreen.tsx` — UI for email/password sign-in and sign-up.
@@ -131,7 +128,6 @@ src/
 - `src/components/AppShell.tsx` — Main app shell that manages tabs, auth gating, route recording, and the race flow.
 - `src/components/BottomSheet.tsx` — Reusable bottom sheet panel used to show the challenge list on the home screen.
 - `src/components/GhostMap.tsx` — Native map implementation using `react-native-maps` to render the user, route path, and ghost marker.
-- `src/components/GhostMap.web.tsx` — Web-specific map implementation using the browser map API for browser-based runs.
 - `src/components/TabBar.tsx` — Bottom navigation bar for Home, Record, Social, and You tabs.
 
 ### `src/constants` files
@@ -162,7 +158,6 @@ src/
 - `src/services/backendClient.ts` — Placeholder for backend-facing network logic, including API connection checks and GPS payload submissions.
 - `src/services/gpxExport.ts` — Converts saved routes into GPX format so they can be exported or reused externally.
 - `src/services/storage.ts` — Native storage layer using AsyncStorage to store route data on mobile devices.
-- `src/services/storage.web.ts` — Web implementation of the same storage API using browser localStorage.
 - `src/services/format.ts` — Formatting helpers for clock time, route duration, and distance values shown in the UI.
 
 ### `src/types` files
@@ -197,7 +192,7 @@ The authentication layer lives in `src/auth`, using Supabase for email/password 
 
 - `src/services/ghostCompare.ts` compares your current position to the saved route and produces the delta
 - `src/screens/RaceScreen.tsx` links the live tracker to the map and ghost progress readout
-- `src/components/GhostMap.tsx` and `src/components/GhostMap.web.tsx` render the map for native and web environments
+- `src/components/GhostMap.tsx` renders the map
 
 ## Notes
 
@@ -210,7 +205,6 @@ The authentication layer lives in `src/auth`, using Supabase for email/password 
 ```bash
 npm install
 npx expo start -c
-npm run web
 npm run android
 npm run ios
 ```

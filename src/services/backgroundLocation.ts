@@ -1,6 +1,5 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
-import { Platform } from "react-native";
 
 // The phone finds our task by this name. Any unique string works.
 export const BACKGROUND_LOCATION_TASK = "ghostracer-background-location";
@@ -22,7 +21,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
   BACKGROUND_LOCATION_TASK,
   async ({ data, error }) => {
     if (!listener) {
-      await stopBackgroundUpdates(); // no one is listening, so stop the background service
+      await stopBackgroundUpdates();
       return;
     }
     if (error) {
@@ -35,7 +34,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
  
 );
 export async function stopOrphanedBackgroundUpdates(): Promise<void> {
-  if (Platform.OS === "web") return;
   const started = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK).catch(
     () => false
   );

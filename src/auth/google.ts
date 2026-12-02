@@ -1,5 +1,5 @@
 // Native Google sign-in (iOS/Android) using @react-native-google-signin/google-signin. Opens Google's account picker and
-// returns the Google ID token, which auth.ts sends to the server (POST /auth/google). The web build uses google.web.ts.
+// returns the Google ID token, which auth.ts sends to the server (POST /auth/google).
 // .env: EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID (also the server's audience) and EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 

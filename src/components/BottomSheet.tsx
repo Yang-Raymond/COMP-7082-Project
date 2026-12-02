@@ -3,7 +3,7 @@
 // The sheet has an optional accessory that can follow the sheet up to a certain point. 
 // The title can have something to its left (e.g. a stack of avatars).
 import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, shadow } from '../constants/ghostTheme';
 
 type Snap = 'collapsed' | 'half' | 'expanded';
@@ -11,7 +11,6 @@ type Snap = 'collapsed' | 'half' | 'expanded';
 const HEADER = 84;
 const COLLAPSED_VISIBLE = 96;
 const ACCESSORY_GAP = 16;
-const native = Platform.OS !== 'web';
 const ORDER: Snap[] = ['collapsed', 'half', 'expanded'];
 
 /** Visible sheet height at each snap position for a container of height `H`. */
@@ -57,7 +56,7 @@ export default function BottomSheet({ title, titleLeft, children, accessory }: B
       toValue: expandedH - visibleFor(H)[snap],
       friction: 9,
       tension: 70,
-      useNativeDriver: native,
+      useNativeDriver: true,
     }).start();
   }, [H, expandedH, snap, release, ty]);
 
@@ -132,12 +131,11 @@ export default function BottomSheet({ title, titleLeft, children, accessory }: B
   );
 }
 
-const noSelect = Platform.OS === 'web' ? ({ userSelect: 'none', cursor: 'grab' } as object) : {};
 
 const s = StyleSheet.create({
   accessory: { position: 'absolute', right: 16 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  header: { height: HEADER, paddingHorizontal: 20, paddingTop: 10, ...noSelect },
+  header: { height: HEADER, paddingHorizontal: 20, paddingTop: 10 },
   handle: { alignSelf: 'center', width: 56, height: 5, borderRadius: 3, backgroundColor: colors.primary, marginBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   titleLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -1,4 +1,4 @@
-// Record screen. Before recording: GPS pill, Run/Ride toggle, a rounded map card with a re-center button and a
+// Record screen. Before recording: GPS pill, Run/Ride toggle, a rounded map card with a locate button (re-centers and locks onto the user) and a
 // full-width Start button. Start runs a full-screen 3-2-1-GO countdown (Cancel until GO) and recording begins at GO. While recording
 // or paused: GPS pill, a rounded map card with the user's path, a big timer, Distance / Pace / Elev. stats and
 // Stop / Pause controls. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
@@ -68,6 +68,7 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
   const { user } = useAuthContext();
   const { position, isLive, lastFixAt: providerFixAt, accuracyM: providerAccuracyM } = useCurrentPosition();
   const mapRef = useRef<GhostMapHandle>(null);
+  const [following, setFollowing] = useState(false);
 
   const recording = rec.status !== 'idle';
   const last = rec.points[rec.points.length - 1];
@@ -241,13 +242,14 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
                 />
               ) : null
             }
-            corner={<LocationButton mapRef={mapRef} />}
+            corner={<LocationButton mapRef={mapRef} following={following} />}
           >
             <GhostMap
               ref={mapRef}
               center={center}
               showUser
               path={rec.points.map((p) => ({ lat: p.lat, lng: p.lng }))}
+              onFollowChange={setFollowing}
             />
           </MapCard>
 
@@ -294,8 +296,8 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
           onChange={rec.setActivity}
         />
 
-        <MapCard corner={<LocationButton mapRef={mapRef} />}>
-          <GhostMap ref={mapRef} center={center} showUser={isLive} path={[]} />
+        <MapCard corner={<LocationButton mapRef={mapRef} following={following} />}>
+          <GhostMap ref={mapRef} center={center} showUser={isLive} path={[]} onFollowChange={setFollowing} />
         </MapCard>
 
         <Pressable

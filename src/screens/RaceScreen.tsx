@@ -88,6 +88,7 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
   const { position, isLive, lastFixAt: providerFixAt, accuracyM: providerAccuracyM } = useCurrentPosition();
   const { user } = useAuthContext();
   const mapRef = useRef<GhostMapHandle>(null);
+  const [following, setFollowing] = useState(false);
 
   const [outcome, setOutcome] = useState<RaceEnd | null>(null);
   const endedRef = useRef(false);
@@ -288,7 +289,7 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
           </Text>
         </View>
 
-        <MapCard banner={banner} corner={<LocationButton mapRef={mapRef} />}>
+        <MapCard banner={banner} corner={<LocationButton mapRef={mapRef} following={following} />}>
           <GhostMap
             ref={mapRef}
             center={center}
@@ -297,6 +298,7 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
             ghostPath={route.points}
             initialBounds={route.points}
             ghosts={mapGhosts}
+            onFollowChange={setFollowing}
           />
         </MapCard>
 

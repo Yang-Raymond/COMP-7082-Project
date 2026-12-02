@@ -28,7 +28,7 @@ export interface Anchor {
 /**
  * Works out where `target` (the button) sits inside `container` (the screen's root view).
  * The menu is drawn inside the screen rather than in a Modal, so a confirm dialog opened
- * from a menu item isn't swallowed by a closing Modal on iOS, and on web it stays in the phone frame.
+ * from a menu item isn't swallowed by a closing Modal on iOS.
  */
 export function measureAnchor(target: ViewRef | null, container: ViewRef | null, done: (a: Anchor) => void): void {
   if (!target || !container) return;

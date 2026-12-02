@@ -255,12 +255,11 @@ export default function SearchScreen({
   );
 }
 
-const noOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {};
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.primary, backgroundColor: '#fff', paddingHorizontal: 16 },
-  input: { flex: 1, height: '100%', fontSize: 14, color: colors.text, ...noOutline },
+  input: { flex: 1, height: '100%', fontSize: 14, color: colors.text },
 
   chips: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 14 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },

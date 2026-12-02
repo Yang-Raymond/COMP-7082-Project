@@ -5,7 +5,7 @@
 // Above the cards is a "Challenged you" section showing who recently raced your routes.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthContext } from '../auth';
@@ -58,15 +58,14 @@ interface Props {
 export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecord }: Props) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<GhostMapHandle>(null);
+  const [following, setFollowing] = useState(false);
   const { user } = useAuthContext();
   const { shared, info, infoOf } = sharedRoutes;
   const recent = useRecentChallenges(user?.id);
-  const [routes, setRoutes] = useState<SavedRoute[]>([]); // saved on this phone
+  const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  // Search opens over the map (the map stays mounted underneath so the camera can move when a result is chosen)
   const [searching, setSearching] = useState(false);
-  // The route whose leaderboard is open, if any
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const { position, isLive } = useCurrentPosition();
 
@@ -274,9 +273,8 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
     ? 'No ghosts around yet'
     : `${visible.length} ${visible.length === 1 ? 'challenge' : 'challenges'} nearby`;
 
-  const map = <GhostMap ref={mapRef} center={position} showUser={isLive} pins={pins} onPinPress={onPinPress} path={selected?.points} />;
+  const map = <GhostMap ref={mapRef} center={position} showUser={isLive} pins={pins} onPinPress={onPinPress} path={selected?.points} onFollowChange={setFollowing} />;
 
-  // Leaderboard open: show it instead of the map (all hooks are above, so this early return is safe)
   if (board) return <LeaderboardScreen routeId={board.id} routeName={board.name} onBack={() => setBoard(null)} />;
 
   return (
@@ -286,7 +284,7 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
       <BottomSheet
         title={sheetTitle}
         titleLeft={noRoutesAtAll ? undefined : <AvatarStack names={nearbyNames} />}
-        accessory={<LocationButton mapRef={mapRef} />}
+        accessory={<LocationButton mapRef={mapRef} following={following} />}
       >
         {cardsUI}
       </BottomSheet>
@@ -313,7 +311,6 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   );
 }
 
-const noSelect = Platform.OS === 'web' ? ({ userSelect: 'none' } as object) : {};
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -324,7 +321,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, ...shadow, shadowOpacity: 0.08 },
   chipOn: { backgroundColor: colors.text },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.text, ...noSelect },
+  chipText: { fontSize: 12, fontWeight: '600', color: colors.text },
 
   empty: { color: colors.muted, fontSize: 14, paddingVertical: 12 },
   emptyBody: { fontSize: 14, lineHeight: 20, color: colors.muted },

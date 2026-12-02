@@ -25,9 +25,9 @@ const NAVIGATION_WATCH: Location.LocationOptions = {
   distanceInterval: 0,
 };
 
-// Expo Go and the web can't track in the background, so they always use the foreground watcher
+// Expo Go can't track in the background, so it always uses the foreground watcher
 const backgroundSupported =
-  Platform.OS !== "web" && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+  Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 function toGpsFix(loc: Location.LocationObject): GpsFix {
   const c = loc.coords;
@@ -130,7 +130,7 @@ export class GpsTracker {
   /**
    * Resolves true when device location services are on. If they are off, shows the
    * Android system "turn on location" dialog the first time only.
-   * Later calls just re-check without prompting. Never prompts on iOS/web.
+   * Later calls just re-check without prompting. Never prompts on iOS.
    * Pass `force` for a user-initiated request, such as the locate button, to prompt
    * even if the dialog was already shown.
    */

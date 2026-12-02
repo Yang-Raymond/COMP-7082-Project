@@ -1,25 +1,21 @@
 // The last few things a person searched for or opened from search, kept per account on this phone.
-// Uses expo-secure-store (already installed for login) on the phone and localStorage in the browser.
+// Uses expo-secure-store (already installed for login) on the phone.
 // Only a few short strings are saved, well under SecureStore's 2 KB limit.
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 
 const MAX_ITEMS = 8;
 const MAX_LENGTH = 40;
 
 const key = (userId: number) => `ghostracer_recent_${userId}`;
-const ls = () => (globalThis as any).localStorage as Storage | undefined;
 
 async function read(k: string): Promise<string | null> {
-  return Platform.OS === 'web' ? (ls()?.getItem(k) ?? null) : SecureStore.getItemAsync(k);
+  return SecureStore.getItemAsync(k);
 }
 async function write(k: string, v: string): Promise<void> {
-  if (Platform.OS === 'web') ls()?.setItem(k, v);
-  else await SecureStore.setItemAsync(k, v);
+  await SecureStore.setItemAsync(k, v);
 }
 async function remove(k: string): Promise<void> {
-  if (Platform.OS === 'web') ls()?.removeItem(k);
-  else await SecureStore.deleteItemAsync(k);
+  await SecureStore.deleteItemAsync(k);
 }
 
 export async function getRecents(userId: number): Promise<string[]> {

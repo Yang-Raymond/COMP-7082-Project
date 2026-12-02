@@ -24,10 +24,6 @@
       "blockedPermissions": ["android.permission.CAMERA"],
       "package": "com.darealiferatsteam.GhostRacer"
     },
-    "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
-    },
     "plugins": [
       "expo-router",
       [

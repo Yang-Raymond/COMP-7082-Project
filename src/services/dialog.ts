@@ -1,22 +1,15 @@
-import { Alert, Platform } from 'react-native';
+// Small wrappers over the native Alert so screens can ask for confirmation or show a notice with one call.
+import { Alert } from 'react-native';
 
-// Alert.alert does nothing on web, so fall back to the browser's own dialogs there
-
+/** Shows a Cancel / confirm dialog. Runs onConfirm only if the user taps the destructive confirm button. */
 export function confirmAction(title: string, message: string, confirmLabel: string, onConfirm: () => void): void {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
   Alert.alert(title, message, [
     { text: 'Cancel', style: 'cancel' },
     { text: confirmLabel, style: 'destructive', onPress: onConfirm },
   ]);
 }
 
+/** Shows a simple one-button message dialog. */
 export function showNotice(title: string, message: string): void {
-  if (Platform.OS === 'web') {
-    window.alert(`${title}\n\n${message}`);
-    return;
-  }
   Alert.alert(title, message);
 }
