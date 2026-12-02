@@ -1,3 +1,5 @@
+// GhostRacer API server (Express): health checks, account auth (email/password sign-up and login, Google sign-in,
+// password reset by emailed code, JWT sessions), and mounts the routes, friends, challenges and account routers.
 import bcrypt from "bcryptjs";
 import cors from "cors";
 import "dotenv/config";
@@ -10,6 +12,7 @@ import { accountRouter } from "./accountRoutes";
 import { challengesRouter } from "./challenges";
 import { pool } from "./db";
 import { friendsRouter } from "./friends";
+import { GoogleAuthError, resolveGoogleUser, verifyGoogleIdToken } from "./googleAuth";
 import { clearLoginFailures, loginRateLimit, passwordResetRequestRateLimit, recordLoginFailure } from "./rateLimits";
 import { routesRouter } from "./routes";
 
@@ -39,7 +42,7 @@ type UserRow = {
   id: number;
   username: string;
   email: string;
-  password_hash: string;
+  password_hash: string | null;
   points: number;
 };
 
@@ -124,7 +127,7 @@ app.post("/auth/login", loginRateLimit, async (req: Request, res: Response) => {
   try {
     const { rows } = await pool.query<UserRow>("SELECT * FROM users WHERE email = lower($1)", [String(email).trim()]);
     const user = rows[0];
-    const ok = user && (await bcrypt.compare(String(password), user.password_hash));
+    const ok = user?.password_hash && (await bcrypt.compare(String(password), user.password_hash));
     if (!ok) {
       recordLoginFailure(email);
       return res.status(401).json({ error: "Invalid login credentials" });
@@ -133,6 +136,31 @@ app.post("/auth/login", loginRateLimit, async (req: Request, res: Response) => {
     res.json({ token: makeToken(user), user: publicUser(user) });
   } catch (e) {
     console.error("POST /auth/login failed:", e);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
+/** Google sign-in. Body { idToken, username? }. Verifies the ID token, then resolveGoogleUser finds, links or creates
+ *  the account: answers { token, user } (201 if just created), or { needsUsername: true } when a new user must first
+ *  pick a username. Errors come back as GoogleAuthError status codes. */
+app.post("/auth/google", usernameCheckLimit, async (req: Request, res: Response) => {
+  const idToken = typeof req.body?.idToken === "string" ? req.body.idToken : "";
+  const rawUsername = req.body?.username;
+  if (!idToken) return res.status(400).json({ error: "Google ID token is required." });
+  const username = rawUsername === undefined || rawUsername === null ? undefined : String(rawUsername).trim();
+  if (username !== undefined && !USERNAME_RE.test(username)) {
+    return res.status(400).json({ error: "Username must be 3-20 characters: letters, numbers, _ or ." });
+  }
+  try {
+    const profile = await verifyGoogleIdToken(idToken);
+    const result = await resolveGoogleUser(profile, username);
+    if ("needsUsername" in result) return res.json({ needsUsername: true });
+    res
+      .status(result.created ? 201 : 200)
+      .json({ token: makeToken(result.user), user: publicUser(result.user) });
+  } catch (e) {
+    if (e instanceof GoogleAuthError) return res.status(e.status).json({ error: e.message });
+    console.error("POST /auth/google failed:", e);
     res.status(500).json({ error: "Server error." });
   }
 });

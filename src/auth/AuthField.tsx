@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { A } from './authTheme.ts';
+import { A } from './authTheme';
 
 interface Props extends Omit<TextInputProps, 'style'> {
   label: string;

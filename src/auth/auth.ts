@@ -1,10 +1,11 @@
-// Talks to the Express server for accounts: sign up, log in, log out (JWT kept in SecureStore), password reset, and
+// Talks to the Express server for accounts: sign up, log in (email/password or Google), log out (JWT kept in SecureStore), password reset, and
 // authedApi() for every other call that needs the logged-in user. Other code can hook into log out with onBeforeSignOut().
 // Install: npx expo install expo-secure-store
 // .env:    EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:4000   (not localhost; your phone can't reach that)
 //          or run `npm run tunnel` in server/ to set it to a public URL when the LAN IP doesn't work
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { getGoogleIdToken, googleSignOut } from './google';
 
 // Drop a trailing slash so paths don't end up as "//auth/signup"
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
@@ -95,6 +96,30 @@ export async function signIn(email: string, password: string): Promise<void> {
   notify(session);
 }
 
+export type GoogleSignInResult =
+  | { status: 'signedIn' }
+  | { status: 'needsUsername'; idToken: string }
+  | { status: 'cancelled' };
+
+/** Google sign-in: shows the account picker, then asks the server about the Google account. Returns 'signedIn' for a
+ *  known or auto-linked account, 'needsUsername' with the ID token for a brand-new user, or 'cancelled' if the user closed the picker. */
+export async function signInWithGoogle(): Promise<GoogleSignInResult> {
+  const idToken = await getGoogleIdToken();
+  if (!idToken) return { status: 'cancelled' };
+  const res = await api<Session | { needsUsername: true }>('/auth/google', { idToken });
+  if ('needsUsername' in res) return { status: 'needsUsername', idToken };
+  await store.set(TOKEN_KEY, res.token);
+  notify(res);
+  return { status: 'signedIn' };
+}
+
+/** Second step for a new Google user: creates the account with the chosen username and signs in. */
+export async function completeGoogleSignUp(idToken: string, username: string): Promise<void> {
+  const session = await api<Session>('/auth/google', { idToken, username });
+  await store.set(TOKEN_KEY, session.token);
+  notify(session);
+}
+
 // Cleanup callbacks that need the login token
 const beforeSignOut = new Set<() => Promise<void>>();
 
@@ -107,9 +132,10 @@ export function onBeforeSignOut(callback: () => Promise<void>): () => void {
   };
 }
 
-/** Logs out: runs the onBeforeSignOut callbacks, then deletes the token and tells the app. */
+/** Logs out: runs the onBeforeSignOut callbacks and signs out of Google, then deletes
+ *  the token and tells the app. Neither cleanup step can block logging out. */
 export async function signOut(): Promise<void> {
-  await Promise.allSettled([...beforeSignOut].map((cb) => Promise.resolve().then(cb)));
+  await Promise.allSettled([...beforeSignOut, googleSignOut].map((cb) => Promise.resolve().then(cb)));
   await store.del(TOKEN_KEY);
   notify(null);
 }
@@ -178,6 +204,9 @@ export function friendlyAuthError(e: unknown): string {
   if (m.includes('already registered')) return 'An account with this email or username already exists. Try signing in.';
   if (m.includes('network request failed') || m.includes('failed to fetch') || m.includes('timed out'))
     return `Can't reach the server${API_URL ? ` at ${API_URL}` : ''}. Check that it's running and your phone can reach it.`;
+  if (m.includes('invalid google token')) return 'Google sign-in expired, try again.';
+  if (m.includes('google email is not verified')) return 'Your Google email is not verified, so it cannot be used to sign in.';
+  if (m.includes('google sign-in is not configured')) return 'Google sign-in is not available right now.';
   if (m.includes('password should be')) return 'Password is too weak. Use at least 6 characters.';
   if (m.includes('invalid or expired code')) return 'That code is wrong or has expired. Request a new one.';
   return msg;

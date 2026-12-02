@@ -62,6 +62,12 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.985348388624-dcloj78fgsciiun7henu2snchn70b43b"
+        }
       ]
     ],
     "experiments": {
