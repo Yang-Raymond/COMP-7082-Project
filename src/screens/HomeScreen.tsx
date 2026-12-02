@@ -1,4 +1,5 @@
-// Explore screen: map with a search bar and filter chips, plus a bottom sheet listing nearby routes.
+// Explore screen: map with a search bar and filter chips (All, Run, Ride, Friends, Public), plus a bottom sheet listing nearby routes.
+// Public shows other people's public routes. Tapping a lit chip turns it off; All clears both groups.
 // Every listed route gets a pin at its start. Tapping a pin or a card selects the route (draws it and zooms to fit).
 // The selected card expands to show Distance, Time to beat and a Start button; tapping it again collapses it.
 // The list has your own routes (from this phone) plus routes shared with you by the server (public + friends').
@@ -26,12 +27,13 @@ import type { RecentChallenge } from '../services/recentChallenges';
 import { archiveRoute, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { GhostMapHandle } from '../types/map';
-import { SavedRoute } from '../types/route';
+import { ActivityType, SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
 import SearchScreen from './SearchScreen';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type Filter = 'all' | 'run' | 'bike' | 'friends';
+/** Audience filter group: routes from friends, or other people's public routes. */
+type Audience = 'friends' | 'public';
 
 const MAX_AVATARS = 3;
 
@@ -64,7 +66,8 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   const recent = useRecentChallenges(user?.id);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [activity, setActivity] = useState<ActivityType | null>(null);
+  const [audience, setAudience] = useState<Audience | null>(null);
   const [searching, setSearching] = useState(false);
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const { position, isLive } = useCurrentPosition();
@@ -84,8 +87,9 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
       const i = info[r.id.replace(/^server-/, '')];
       return (
         (r.name.toLowerCase().includes(q) || (i?.creator ?? '').toLowerCase().includes(q)) &&
-        (filter === 'all' || filter === 'friends' || (r.activity ?? 'run') === filter) &&
-        (filter !== 'friends' || !!i?.byFriend)
+        (activity === null || (r.activity ?? 'run') === activity) &&
+        (audience !== 'friends' || !!i?.byFriend) &&
+        (audience !== 'public' || (r.visibility === 'public' && r.ownerId !== user?.id))
       );
     });
     // Closest first once we have a live location
@@ -94,7 +98,7 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
       list.sort((a, b) => d(a) - d(b));
     }
     return list;
-  }, [routes, shared, info, query, filter, user?.id, isLive, position]);
+  }, [routes, shared, info, query, activity, audience, user?.id, isLive, position]);
 
   // The people behind the visible challenges, closest first, for the avatars next to the title
   const nearbyNames = useMemo(() => {
@@ -180,7 +184,8 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   const pickRoute = (r: SavedRoute) => {
     setSearching(false);
     setQuery('');
-    setFilter('all');
+    setActivity(null);
+    setAudience(null);
     selectRoute(r);
   };
 
@@ -210,10 +215,18 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
         )}
       </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        <Chip label="All" on={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip label="Run" icon="walk" on={filter === 'run'} onPress={() => setFilter(filter === 'run' ? 'all' : 'run')} />
-        <Chip label="Ride" icon="bicycle" on={filter === 'bike'} onPress={() => setFilter(filter === 'bike' ? 'all' : 'bike')} />
-        <Chip label="Friends" icon="people-outline" on={filter === 'friends'} onPress={() => setFilter(filter === 'friends' ? 'all' : 'friends')} />
+        <Chip
+          label="All"
+          on={activity === null && audience === null}
+          onPress={() => {
+            setActivity(null);
+            setAudience(null);
+          }}
+        />
+        <Chip label="Run" icon="walk" on={activity === 'run'} onPress={() => setActivity(activity === 'run' ? null : 'run')} />
+        <Chip label="Ride" icon="bicycle" on={activity === 'bike'} onPress={() => setActivity(activity === 'bike' ? null : 'bike')} />
+        <Chip label="Friends" icon="people-outline" on={audience === 'friends'} onPress={() => setAudience(audience === 'friends' ? null : 'friends')} />
+        <Chip label="Public" icon="globe-outline" on={audience === 'public'} onPress={() => setAudience(audience === 'public' ? null : 'public')} />
       </ScrollView>
     </>
   );
