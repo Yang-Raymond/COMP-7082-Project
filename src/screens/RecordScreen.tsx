@@ -246,7 +246,7 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
             <GhostMap
               ref={mapRef}
               center={center}
-              showUser
+              showUser={gpsLevel !== 'lost'}
               path={rec.points.map((p) => ({ lat: p.lat, lng: p.lng }))}
             />
           </MapCard>

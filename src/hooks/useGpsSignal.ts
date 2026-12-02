@@ -88,7 +88,9 @@ export function useGpsSignal({ lastFixAt, accuracyM, active, onLost }: Options):
   useEffect(() => {
     const compute = () => {
       levelAtRef.current = Date.now();
-      const sinceMs = Math.max(0, Date.now() - Math.max(lastFixAt ?? 0, armedAtRef.current));
+      // The grace reference only protects a run in progress. Before a run, no fix (or an old one) is simply lost.
+      const since = active ? Math.max(lastFixAt ?? 0, armedAtRef.current) : (lastFixAt ?? 0);
+      const sinceMs = Math.max(0, Date.now() - since);
       if (sinceMs >= LOST_AFTER_MS) setLevel('lost');
       else if (lastFixAt === null || sinceMs >= WEAK_AFTER_MS || accuracyM === null || accuracyM > STRONG_MAX_ACCURACY_M) {
         setLevel('weak');

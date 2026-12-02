@@ -27,6 +27,8 @@ const FRESH_MAX_ACCURACY_M = 50;
 const SAVE_INTERVAL_MS = 30_000;
 /** How often to re-check location services while the watch isn't running. */
 const SERVICES_POLL_MS = 5_000;
+/** A live position with no new fix for this long is no longer treated as live. */
+const STALE_AFTER_MS = 10_000;
 
 const WATCH_OPTIONS: Location.LocationOptions = {
   accuracy: Location.Accuracy.High,
@@ -78,12 +80,14 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let lastSave = 0;
+    let lastLiveAt = 0;
     let starting = false;
     const tracker = new GpsTracker();
     trackerRef.current = tracker;
 
     const offer = (pos: LatLng | null, source: SourceRank) => {
       if (cancelled || !pos) return;
+      if (source === Source.Live) lastLiveAt = Date.now();
       setState((prev) =>
         source > prev.source || source === Source.Live ? { position: pos, source } : prev
       );
@@ -156,9 +160,19 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       }
     }, SERVICES_POLL_MS);
 
+    // No fix for a while (signal lost, GPS off): keep the position for the camera, but it is no longer live.
+    // The next fix makes it live again through offer().
+    const staleCheck = setInterval(() => {
+      if (cancelled || Date.now() - lastLiveAt < STALE_AFTER_MS) return;
+      setState((prev) =>
+        prev.source === Source.Live && prev.position ? { position: prev.position, source: Source.LastKnown } : prev
+      );
+    }, 1000);
+
     return () => {
       cancelled = true;
       clearInterval(servicesPoll);
+      clearInterval(staleCheck);
       sub.remove();
       tracker.stop();
     };
