@@ -21,25 +21,27 @@ interface ServerRoute {
   ghostName?: string;
 }
 
+/** Converts a route as the server sends it into the app's SavedRoute. */
+const toSavedRoute = (r: ServerRoute): SavedRoute => ({
+  id: `server-${r.id}`,
+  name: r.name,
+  createdAt: r.createdAt,
+  points: r.points,
+  distanceMeters: r.distanceMeters,
+  durationMs: r.durationMs,
+  elevationGainMeters: r.elevationGainMeters ?? 0,
+  activity: r.activity,
+  visibility: r.visibility,
+  upload: { state: 'done', serverId: r.id },
+  ...(r.ghostName ? { ghostName: r.ghostName } : {}),
+});
+
 /**
  * Loads a route you're allowed to see (yours, public, or a friend's) from the server, in the shape the Race
  * screen expects. Its path and time to beat are the fastest run so far. Nothing is stored on the phone.
  */
 export async function fetchRoute(serverId: string): Promise<SavedRoute> {
-  const r = await authedApi<ServerRoute>(`/routes/${serverId}`);
-  return {
-    id: `server-${r.id}`,
-    name: r.name,
-    createdAt: r.createdAt,
-    points: r.points,
-    distanceMeters: r.distanceMeters,
-    durationMs: r.durationMs,
-    elevationGainMeters: r.elevationGainMeters ?? 0,
-    activity: r.activity,
-    visibility: r.visibility,
-    upload: { state: 'done', serverId: r.id },
-    ...(r.ghostName ? { ghostName: r.ghostName } : {}),
-  };
+  return toSavedRoute(await authedApi<ServerRoute>(`/routes/${serverId}`));
 }
 
 /**
@@ -48,19 +50,13 @@ export async function fetchRoute(serverId: string): Promise<SavedRoute> {
  */
 export async function fetchSharedRoutes(): Promise<SavedRoute[]> {
   const { routes } = await authedApi<{ routes: ServerRoute[] }>('/routes/shared');
-  return routes.map((r) => ({
-    id: `server-${r.id}`,
-    name: r.name,
-    createdAt: r.createdAt,
-    points: r.points,
-    distanceMeters: r.distanceMeters,
-    durationMs: r.durationMs,
-    elevationGainMeters: r.elevationGainMeters ?? 0,
-    activity: r.activity,
-    visibility: r.visibility,
-    upload: { state: 'done', serverId: r.id },
-    ...(r.ghostName ? { ghostName: r.ghostName } : {}),
-  }));
+  return routes.map(toSavedRoute);
+}
+
+/** Every route I have published, newest first, whichever phone it was recorded on. */
+export async function fetchMyRoutes(): Promise<SavedRoute[]> {
+  const { routes } = await authedApi<{ routes: ServerRoute[] }>('/routes/mine');
+  return routes.map(toSavedRoute);
 }
 
 /**

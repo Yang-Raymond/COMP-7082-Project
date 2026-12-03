@@ -21,6 +21,7 @@ import {
   removeProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged } from '../services/routeSync';
+import { fetchMyRoutes } from '../services/serverRoutes';
 import { clearLastLocation, deleteRoutesForUser, getRoutes } from '../services/storage';
 import { distanceUnit } from '../services/units';
 import { SavedRoute } from '../types/route';
@@ -51,14 +52,38 @@ export default function YouScreen() {
   const userId = user?.id;
 
   useEffect(() => {
-    // Phone storage is shared by every account that signs in here, so keep only this account's routes
-    const loadRoutes = () =>
-      getRoutes().then((r) => setRoutes(r.filter((x) => x.ownerId === userId).sort((a, b) => b.createdAt - a.createdAt)));
+    let live = true;
+    // The last list the server sent, kept so re-reading the phone doesn't drop those routes
+    let fromServer: SavedRoute[] = [];
+    const loadRoutes = async () => {
+      // Phone storage is shared by every account that signs in here, so keep only this account's routes
+      const local = (await getRoutes()).filter((x) => x.ownerId === userId);
+      const onPhone = new Set(local.map((r) => (r.upload?.state === 'done' ? r.upload.serverId : '')));
+      // The phone's copy wins, so pins keep working. The server adds published routes this phone doesn't have.
+      const show = () => {
+        if (!live) return;
+        const extra = fromServer.filter((r) => !onPhone.has(r.id.replace(/^server-/, '')));
+        setRoutes([...local, ...extra].sort((a, b) => b.createdAt - a.createdAt));
+      };
+      show();
+      if (userId == null) return;
+      try {
+        fromServer = await fetchMyRoutes();
+        show();
+      } catch (e) {
+        // Offline or the server is down: the phone's routes stay on screen
+        console.warn('[profile] could not load published routes', e);
+      }
+    };
     loadRoutes();
     getFriends().then((f) => setFriendCount(f.length));
     getPinnedIds().then(setPinned);
     // Uploads finish in the background, so re-read the routes to show "Uploaded" without leaving the tab
-    return onUploadsChanged(loadRoutes);
+    const stopListening = onUploadsChanged(loadRoutes);
+    return () => {
+      live = false;
+      stopListening();
+    };
   }, [userId]);
 
   useEffect(() => {
