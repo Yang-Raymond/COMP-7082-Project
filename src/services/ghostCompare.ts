@@ -5,10 +5,29 @@ import type { LatLng } from '../types/map';
 import { haversineDistance } from './distance';
 
 /**
- * Returns where the ghost is `elapsedMs` into its run. Binary-searches for the segment
- * `points[i].t <= elapsedMs < points[i + 1].t` and linearly interpolates lat/lng inside it.
- * Clamps to the first point before the run starts and to the last point once it is over.
- * Returns null for an empty route. Assumes `t` is non-decreasing, as the recorder produces.
+ * The two neighbouring points the ghost is between `elapsedMs` into its run, and how far between them it is.
+ * `from` and `to` are indexes with `points[from].t <= elapsedMs < points[to].t`, found by binary search;
+ * `fraction` is 0 at `from` and 1 at `to`. Only valid while the run is under way (after the first point's
+ * time and before the last one's), which both callers check first. Assumes `t` is non-decreasing, as the
+ * recorder produces.
+ */
+function segmentAt(points: RoutePoint[], elapsedMs: number): { from: number; to: number; fraction: number } {
+  // Invariant: points[from].t <= elapsedMs < points[to].t
+  let from = 0;
+  let to = points.length - 1;
+  while (to - from > 1) {
+    const mid = (from + to) >> 1;
+    if (points[mid].t <= elapsedMs) from = mid;
+    else to = mid;
+  }
+  const span = points[to].t - points[from].t;
+  return { from, to, fraction: span > 0 ? (elapsedMs - points[from].t) / span : 0 };
+}
+
+/**
+ * Returns where the ghost is `elapsedMs` into its run: the point reached by moving in a straight line between
+ * the two recorded points either side of that moment. Clamps to the first point before the run starts and to
+ * the last point once it is over. Returns null for an empty route.
  */
 export function ghostPositionAt(points: RoutePoint[], elapsedMs: number): LatLng | null {
   if (points.length === 0) return null;
@@ -17,20 +36,10 @@ export function ghostPositionAt(points: RoutePoint[], elapsedMs: number): LatLng
   if (elapsedMs <= first.t) return { lat: first.lat, lng: first.lng };
   if (elapsedMs >= last.t) return { lat: last.lat, lng: last.lng };
 
-  // Invariant: points[lo].t <= elapsedMs < points[hi].t
-  let lo = 0;
-  let hi = points.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (points[mid].t <= elapsedMs) lo = mid;
-    else hi = mid;
-  }
-
-  const a = points[lo];
-  const b = points[hi];
-  const span = b.t - a.t;
-  const f = span > 0 ? (elapsedMs - a.t) / span : 0;
-  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
+  const { from, to, fraction } = segmentAt(points, elapsedMs);
+  const a = points[from];
+  const b = points[to];
+  return { lat: a.lat + (b.lat - a.lat) * fraction, lng: a.lng + (b.lng - a.lng) * fraction };
 }
 
 /** Running distance (m) from the first point to each point of a route, so `result[i]` is the distance to `points[i]`. */
@@ -46,7 +55,7 @@ export function cumulativeDistances(points: RoutePoint[]): number[] {
 
 /**
  * How far along the route the ghost is `elapsedMs` into its run, as a 0..1 fraction of the route's length.
- * Uses the same segment search and interpolation as ghostPositionAt, applied to `cumulative` (from
+ * Finds the same segment as ghostPositionAt, then blends the distances in `cumulative` (from
  * cumulativeDistances for the same points). Clamps to 0 before the run and 1 after it; 0 for an empty route.
  */
 export function ghostProgressAt(points: RoutePoint[], cumulative: number[], elapsedMs: number): number {
@@ -55,16 +64,8 @@ export function ghostProgressAt(points: RoutePoint[], cumulative: number[], elap
   if (elapsedMs <= points[0].t) return 0;
   if (elapsedMs >= points[points.length - 1].t) return 1;
 
-  let lo = 0;
-  let hi = points.length - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (points[mid].t <= elapsedMs) lo = mid;
-    else hi = mid;
-  }
-  const span = points[hi].t - points[lo].t;
-  const f = span > 0 ? (elapsedMs - points[lo].t) / span : 0;
-  return (cumulative[lo] + (cumulative[hi] - cumulative[lo]) * f) / total;
+  const { from, to, fraction } = segmentAt(points, elapsedMs);
+  return (cumulative[from] + (cumulative[to] - cumulative[from]) * fraction) / total;
 }
 
 /**

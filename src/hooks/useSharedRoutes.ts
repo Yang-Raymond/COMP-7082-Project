@@ -3,7 +3,8 @@
 // Routes made by a friend the user has muted are left out everywhere.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getFeed, getFriends, type SharedRoute } from '../services/friends';
-import { fetchSharedRoutes, serverIdOf } from '../services/serverRoutes';
+import { serverIdOf } from '../services/myRoutes';
+import { fetchSharedRoutes } from '../services/serverRoutes';
 import type { SavedRoute } from '../types/route';
 
 /** Who made a shared route, and whether they're the user's friend. */

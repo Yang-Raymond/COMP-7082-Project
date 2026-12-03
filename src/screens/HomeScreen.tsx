@@ -27,7 +27,8 @@ import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
 import { getProfilePhoto } from '../services/profilePhoto';
 import type { RecentChallenge } from '../services/recentChallenges';
-import { appIdFor, archiveRoute, fetchMyRoutes, fetchRoute, serverIdOf } from '../services/serverRoutes';
+import { appIdFor, mergeMyRoutes, serverIdOf } from '../services/myRoutes';
+import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { FinishedChallenge, ToRaceChallenge } from '../types/challenge';
 import type { GhostMapHandle, LatLng } from '../types/map';
@@ -109,15 +110,10 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
 
   // My routes: the ones on this phone, plus any published ones this phone doesn't have (recorded on another phone).
   // The server's copies are marked as mine so the rest of the screen treats both kinds the same.
-  const myRoutes = useMemo(() => {
-    const local = routes.filter((r) => r.ownerId === myId);
-    const onPhone = new Set(local.map((r) => (r.upload?.state === 'done' ? r.upload.serverId : '')));
-    const extra =
-      published && published.userId === myId
-        ? published.routes.filter((r) => !onPhone.has(serverIdOf(r.id))).map((r) => ({ ...r, ownerId: myId }))
-        : [];
-    return [...local, ...extra];
-  }, [routes, published, myId]);
+  const myRoutes = useMemo(
+    () => mergeMyRoutes(routes, published && published.userId === myId ? published.routes : [], myId),
+    [routes, published, myId],
+  );
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();

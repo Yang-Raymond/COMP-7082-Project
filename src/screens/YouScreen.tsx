@@ -23,7 +23,8 @@ import {
   shareProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged, uploadPendingRoutes } from '../services/routeSync';
-import { fetchMyRoutes, serverIdOf, setRouteVisibility } from '../services/serverRoutes';
+import { mergeMyRoutes } from '../services/myRoutes';
+import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
 import { clearLastLocation, deleteRoutesForUser, getRoutes, updateRoute } from '../services/storage';
 import { distanceUnit } from '../services/units';
 import { makeUuid } from '../services/uuid';
@@ -61,14 +62,10 @@ export default function YouScreen() {
     // The last list the server sent, kept so re-reading the phone doesn't drop those routes
     let fromServer: SavedRoute[] = [];
     const loadRoutes = async () => {
-      // Phone storage is shared by every account that signs in here, so keep only this account's routes
-      const local = (await getRoutes()).filter((x) => x.ownerId === userId);
-      const onPhone = new Set(local.map((r) => (r.upload?.state === 'done' ? r.upload.serverId : '')));
-      // The phone's copy wins, so pins keep working. The server adds published routes this phone doesn't have.
+      const onThisPhone = await getRoutes();
       const show = () => {
         if (!live) return;
-        const extra = fromServer.filter((r) => !onPhone.has(serverIdOf(r.id)));
-        setRoutes([...local, ...extra].sort((a, b) => b.createdAt - a.createdAt));
+        setRoutes(mergeMyRoutes(onThisPhone, fromServer, userId).sort((a, b) => b.createdAt - a.createdAt));
       };
       show();
       if (userId == null) return;
