@@ -6,51 +6,39 @@
 // The list has your own routes (from this phone, plus any you published from another phone) and routes shared
 // with you by the server (public + friends'). The header counts only other people's routes as challenges.
 // Above the cards is a "Challenged you" section showing who recently raced your routes.
-import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthContext } from '../auth';
 import AvatarStack from '../components/AvatarStack';
 import BottomSheet from '../components/BottomSheet';
 import ChallengeCard from '../components/ChallengeCard';
+import ExploreEmptyState from '../components/explore/ExploreEmptyState';
+import ExploreFilters from '../components/explore/ExploreFilters';
 import GhostMap from '../components/GhostMap';
 import LocationButton from '../components/LocationButton';
 import RecentChallenges from '../components/RecentChallenges';
-import { colors, shadow } from '../constants/ghostTheme';
+import { colors } from '../constants/ghostTheme';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
+import { useExploreOwnRoutes } from '../hooks/useExploreOwnRoutes';
+import { useOwnPhotoUri } from '../hooks/useProfilePhoto';
 import { useRecentChallenges } from '../hooks/useRecentChallenges';
 import type { SharedRoutes } from '../hooks/useSharedRoutes';
 import { confirmAction, showNotice } from '../services/dialog';
 import { formatDistance, haversineDistance } from '../services/distance';
+import { type Audience, filterExploreRoutes } from '../services/exploreFilter';
 import { cleanError } from '../services/friends';
-import { getProfilePhoto } from '../services/profilePhoto';
 import type { RecentChallenge } from '../services/recentChallenges';
-import { appIdFor, mergeMyRoutes, serverIdOf } from '../services/myRoutes';
-import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
-import { deleteRoute, getRoutes } from '../services/storage';
+import { serverIdOf } from '../services/myRoutes';
+import { fetchRoute } from '../services/serverRoutes';
 import type { FinishedChallenge, ToRaceChallenge } from '../types/challenge';
 import type { GhostMapHandle, LatLng } from '../types/map';
 import { ActivityType, SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
 import SearchScreen from './SearchScreen';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-/** Audience filter group: routes from friends, other people's public routes, or my own routes. */
-type Audience = 'friends' | 'public' | 'mine';
-
 const MAX_AVATARS = 3;
-
-/** Toggleable filter chip under the search bar. Dark when selected. */
-function Chip({ label, icon, on, onPress }: { label: string; icon?: IconName; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[s.chip, on && s.chipOn]}>
-      {icon && <Ionicons name={icon} size={14} color={on ? colors.onPrimary : colors.text} />}
-      <Text style={[s.chipText, on && { color: colors.onPrimary }]}>{label}</Text>
-    </Pressable>
-  );
-}
 
 interface Props {
   onRace: (r: SavedRoute) => void;
@@ -73,7 +61,6 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   const { user } = useAuthContext();
   const { shared, info, infoOf } = sharedRoutes;
   const recent = useRecentChallenges(user?.id);
-  const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [query, setQuery] = useState('');
   const [activity, setActivity] = useState<ActivityType | null>(null);
   const [audience, setAudience] = useState<Audience | null>(null);
@@ -83,57 +70,24 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   const { position, isLive } = useCurrentPosition();
 
   const myId = user?.id;
-  // The routes I have published, from the server. Tagged with the account so a sign-in change never shows the old ones.
-  const [published, setPublished] = useState<{ userId: number; routes: SavedRoute[] } | null>(null);
-
-  useEffect(() => {
-    getRoutes().then(setRoutes);
-  }, []);
-
-  useEffect(() => {
-    if (myId == null) return;
-    let live = true;
-    fetchMyRoutes()
-      .then((list) => {
-        if (live) setPublished({ userId: myId, routes: list });
-      })
-      // Offline or the server is down: the phone's routes are still shown
-      .catch((e) => console.warn('[explore] could not load my published routes', e));
-    return () => {
-      live = false;
-    };
-  }, [myId]);
+  const { myRoutes, removeRoute } = useExploreOwnRoutes(myId);
 
   // Local storage is shared by everyone who signs in on this phone, so only show (and allow deleting) the
   // signed-in user's own routes from it. Routes with no ownerId belong to nobody and are hidden.
   const isMine = (r: SavedRoute) => r.ownerId === user?.id;
 
-  // My routes: the ones on this phone, plus any published ones this phone doesn't have (recorded on another phone).
-  // The server's copies are marked as mine so the rest of the screen treats both kinds the same.
-  const myRoutes = useMemo(
-    () => mergeMyRoutes(routes, published && published.userId === myId ? published.routes : [], myId),
-    [routes, published, myId],
+  const visible = useMemo(
+    () =>
+      filterExploreRoutes([...myRoutes, ...shared], info, {
+        query,
+        activity,
+        audience,
+        myId,
+        // Closest first, but only from a live fix
+        position: isLive ? position : null,
+      }),
+    [myRoutes, shared, info, query, activity, audience, myId, isLive, position]
   );
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = [...myRoutes, ...shared].filter((r) => {
-      const i = info[serverIdOf(r.id)];
-      return (
-        (r.name.toLowerCase().includes(q) || (i?.creator ?? '').toLowerCase().includes(q)) &&
-        (activity === null || (r.activity ?? 'run') === activity) &&
-        (audience !== 'friends' || !!i?.byFriend) &&
-        (audience !== 'public' || (r.visibility === 'public' && r.ownerId !== myId)) &&
-        (audience !== 'mine' || r.ownerId === myId)
-      );
-    });
-    // Closest first once we have a live location
-    if (isLive && position) {
-      const d = (r: SavedRoute) => (r.points[0] ? haversineDistance(position, r.points[0]) : Infinity);
-      list.sort((a, b) => d(a) - d(b));
-    }
-    return list;
-  }, [myRoutes, shared, info, query, activity, audience, myId, isLive, position]);
 
   // Server route ids of the challenges friends sent me that I have already raced
   const finishedIds = useMemo(
@@ -164,20 +118,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = useMemo(() => visible.find((r) => r.id === selectedId), [visible, selectedId]);
 
-  // My own profile photo, for my pins. Tagged with the account it belongs to so a sign-in change never shows the old one.
-  const [myPhoto, setMyPhoto] = useState<{ userId: number; uri: string | null } | null>(null);
-  useEffect(() => {
-    if (myId == null) return;
-    let live = true;
-    getProfilePhoto(myId)
-      .then((uri) => {
-        if (live) setMyPhoto({ userId: myId, uri });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [myId]);
+  const myPhotoUri = useOwnPhotoUri(myId);
 
   // One pin per visible route, placed at its start point, showing who made it. Photos only exist on the
   // owner's phone, so only my own pins can show one. Everyone else gets their initial.
@@ -191,10 +132,10 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
             id: r.id,
             coordinate: r.points[0],
             name: mine ? user?.username : infoOf(r)?.creator,
-            photo: mine ? (myPhoto && myPhoto.userId === user?.id ? myPhoto.uri : null) : undefined,
+            photo: mine ? myPhotoUri : undefined,
           };
         }),
-    [visible, infoOf, user, myPhoto]
+    [visible, infoOf, user, myPhotoUri]
   );
 
   /** Highlights a route, removes any searched-place pin and zooms the map to fit the route. */
@@ -223,26 +164,9 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
     else showNotice('Leaderboard', 'Choose Save & Challenge when you save a route to give it a leaderboard.');
   };
 
-  /** Deletes one of your own routes. If it was uploaded, it is removed on the server too, so friends stop seeing it. */
+  /** Deletes one of my routes, and collapses its card if it was the open one. */
   const remove = async (r: SavedRoute) => {
-    if (!isMine(r)) return;
-    const up = r.upload;
-    if (up?.state === 'done') {
-      try {
-        await archiveRoute(up.serverId);
-      } catch (e) {
-        showNotice('Delete route', cleanError(e, "Couldn't delete it from the server. Try again."));
-        return;
-      }
-    }
-    await deleteRoute(r.id);
-    if (r.id === selectedId) setSelectedId(null);
-    setRoutes(await getRoutes());
-    // Drop it from the server's list too, or a route that isn't on this phone would stay on screen
-    if (up?.state === 'done') {
-      const gone = appIdFor(up.serverId);
-      setPublished((p) => (p ? { ...p, routes: p.routes.filter((x) => x.id !== gone) } : p));
-    }
+    if ((await removeRoute(r)) && r.id === selectedId) setSelectedId(null);
   };
 
   /** Asks first: deleting can't be undone, and an uploaded route also disappears for everyone else. */
@@ -294,53 +218,8 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
 
   const noRoutesAtAll = myRoutes.length + shared.length === 0;
 
-  const searchUI = (
-    <>
-      <Pressable style={[s.search, shadow]} onPress={() => setSearching(true)} accessibilityRole="search">
-        <Ionicons name="search" size={18} color={colors.text} />
-        <Text style={[s.searchText, !query && { color: colors.muted }]} numberOfLines={1}>
-          {query || 'Search routes'}
-        </Text>
-        {query.length > 0 && (
-          <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={colors.muted} />
-          </Pressable>
-        )}
-      </Pressable>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        <Chip
-          label="All"
-          on={activity === null && audience === null}
-          onPress={() => {
-            setActivity(null);
-            setAudience(null);
-          }}
-        />
-        <Chip label="Run" icon="walk" on={activity === 'run'} onPress={() => setActivity(activity === 'run' ? null : 'run')} />
-        <Chip label="Ride" icon="bicycle" on={activity === 'bike'} onPress={() => setActivity(activity === 'bike' ? null : 'bike')} />
-        <Chip label="Friends" icon="people-outline" on={audience === 'friends'} onPress={() => setAudience(audience === 'friends' ? null : 'friends')} />
-        <Chip label="Public" icon="globe-outline" on={audience === 'public'} onPress={() => setAudience(audience === 'public' ? null : 'public')} />
-        <Chip label="Mine" icon="person-outline" on={audience === 'mine'} onPress={() => setAudience(audience === 'mine' ? null : 'mine')} />
-      </ScrollView>
-    </>
-  );
-
-  const emptyUI = (
-    <View style={{ gap: 12, paddingTop: 4 }}>
-      <Text style={s.emptyBody}>Add friends to get challenges, or record a route and be the first ghost here.</Text>
-      <Pressable style={({ pressed }) => [s.start, pressed && { opacity: 0.8 }]} onPress={onAddFriends}>
-        <Ionicons name="person-add-outline" size={16} color={colors.onPrimary} />
-        <Text style={s.startText}>Add friends</Text>
-      </Pressable>
-      <Pressable style={({ pressed }) => [s.outlined, pressed && { opacity: 0.7 }]} onPress={onRecord}>
-        <Ionicons name="radio-button-on-outline" size={16} color={colors.primary} />
-        <Text style={s.outlinedText}>Record a route</Text>
-      </Pressable>
-    </View>
-  );
-
   const cardsUI = noRoutesAtAll ? (
-    emptyUI
+    <ExploreEmptyState onAddFriends={onAddFriends} onRecord={onRecord} />
   ) : (
     <>
       <RecentChallenges
@@ -395,7 +274,17 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   return (
     <View style={s.root}>
       <View style={StyleSheet.absoluteFill}>{map}</View>
-      <View style={[s.top, { paddingTop: insets.top + 10 }]}>{searchUI}</View>
+      <View style={[s.top, { paddingTop: insets.top + 10 }]}>
+        <ExploreFilters
+          query={query}
+          onOpenSearch={() => setSearching(true)}
+          onClearQuery={() => setQuery('')}
+          activity={activity}
+          audience={audience}
+          onActivity={setActivity}
+          onAudience={setAudience}
+        />
+      </View>
       <BottomSheet
         title={sheetTitle}
         titleLeft={noRoutesAtAll ? undefined : <AvatarStack names={nearbyNames} />}
@@ -430,18 +319,5 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, gap: 10 },
-
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 26, paddingHorizontal: 18, height: 48 },
-  searchText: { flex: 1, fontSize: 14, color: colors.text },
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, ...shadow, shadowOpacity: 0.08 },
-  chipOn: { backgroundColor: colors.text },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.text },
-
   empty: { color: colors.muted, fontSize: 14, paddingVertical: 12 },
-  emptyBody: { fontSize: 14, lineHeight: 20, color: colors.muted },
-  start: { height: 48, borderRadius: 24, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  startText: { color: colors.onPrimary, fontSize: 15, fontWeight: '600' },
-  outlined: { height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  outlinedText: { color: colors.primary, fontSize: 14, fontWeight: '600' },
 });
