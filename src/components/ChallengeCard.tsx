@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, shadow } from '../constants/ghostTheme';
-import type { Info } from '../hooks/useChallenges';
+import type { Info } from '../hooks/useSharedRoutes';
 import { formatKm, formatMinSec } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { SavedRoute } from '../types/route';
@@ -27,6 +27,8 @@ interface Props {
   /** Username of whoever made the route. The avatar shows them, not the route. */
   owner?: string;
   away: string | null;
+  /** True when this is a challenge sent to me that I have already raced. Shows a Finished label. */
+  finished?: boolean;
   expanded: boolean;
   onPress: () => void;
   onStart: () => void;
@@ -35,7 +37,7 @@ interface Props {
   onDelete?: () => void;
 }
 
-export default function ChallengeCard({ route: r, mine, info, owner, away, expanded, onPress, onStart, onBoard, onDelete }: Props) {
+export default function ChallengeCard({ route: r, mine, info, owner, away, finished = false, expanded, onPress, onStart, onBoard, onDelete }: Props) {
   const activity = (r.activity ?? 'run') === 'bike' ? 'Bike' : 'Run';
   const byFriend = !mine && !!info?.byFriend && !!info.creator;
   const title = byFriend ? `${info!.creator} challenged you` : r.name;
@@ -59,7 +61,10 @@ export default function ChallengeCard({ route: r, mine, info, owner, away, expan
         {expanded ? (
           <Ionicons name={activity === 'Bike' ? 'bicycle' : 'walk'} size={20} color={colors.primary} />
         ) : (
-          <Text style={s.time}>{formatMinSec(r.durationMs)}</Text>
+          <View style={s.right}>
+            <Text style={s.time}>{formatMinSec(r.durationMs)}</Text>
+            {finished && <Text style={s.finished}>Finished</Text>}
+          </View>
         )}
       </View>
 
@@ -107,6 +112,8 @@ const s = StyleSheet.create({
   title: { fontSize: 14, fontWeight: '700', color: colors.text },
   sub: { fontSize: 11, color: colors.muted, marginTop: 1 },
   time: { fontFamily: MONO, fontSize: 16, fontWeight: '700', color: colors.text },
+  right: { alignItems: 'flex-end' },
+  finished: { fontSize: 11, fontWeight: '700', color: colors.muted, marginTop: 1 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, backgroundColor: colors.fieldBg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14 },
   statLabel: { fontSize: 11, color: colors.muted },

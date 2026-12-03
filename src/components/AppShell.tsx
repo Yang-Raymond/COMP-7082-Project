@@ -181,6 +181,7 @@ function Shell() {
       <HomeScreen
         onRace={(r) => requireAuth('Sign in to race this challenge.', () => setRaceRoute(r))}
         sharedRoutes={sharedRoutes}
+        finishedChallenges={challenges.finished}
         onAddFriends={() => changeTab('friends')}
         onRecord={() => changeTab('record')}
       />

@@ -26,6 +26,7 @@ import type { RecentChallenge } from '../services/recentChallenges';
 import { getProfilePhoto } from '../services/profilePhoto';
 import { archiveRoute, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
+import type { FinishedChallenge } from '../types/challenge';
 import type { GhostMapHandle } from '../types/map';
 import { SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
@@ -50,13 +51,15 @@ interface Props {
   onRace: (r: SavedRoute) => void;
   /** Shared routes and who made them (loaded once in the app shell). */
   sharedRoutes: SharedRoutes;
+  /** Challenges the user has finished, so their cards can say so. */
+  finishedChallenges: FinishedChallenge[];
   /** "Add friends" button in the empty state. */
   onAddFriends?: () => void;
   /** "Record a route" button in the empty state. */
   onRecord?: () => void;
 }
 
-export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecord }: Props) {
+export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, onAddFriends, onRecord }: Props) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<GhostMapHandle>(null);
   const [following, setFollowing] = useState(false);
@@ -96,6 +99,12 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
     }
     return list;
   }, [routes, shared, info, query, filter, user?.id, isLive, position]);
+
+  // Server route ids of the challenges friends sent me that I have already raced
+  const finishedIds = useMemo(
+    () => new Set(finishedChallenges.filter((c) => c.role === 'received').map((c) => c.id)),
+    [finishedChallenges]
+  );
 
   // The people behind the visible challenges, closest first, for the avatars next to the title
   const nearbyNames = useMemo(() => {
@@ -285,7 +294,9 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
               route={r}
               mine={mine}
               info={infoOf(r)}
+              owner={mine ? user?.username : infoOf(r)?.creator}
               away={away}
+              finished={!mine && finishedIds.has(r.id.replace(/^server-/, ''))}
               expanded={r.id === selectedId}
               onPress={() => onCardPress(r)}
               onStart={() => onRace(r)}
