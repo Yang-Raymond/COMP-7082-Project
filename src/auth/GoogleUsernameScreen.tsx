@@ -8,6 +8,7 @@ import { colors } from '../constants/ghostTheme';
 import { completeGoogleSignUp, friendlyAuthError } from './auth';
 import AuthField from './AuthField';
 import { A } from './authTheme';
+import LegalScreen, { type LegalDocument } from './LegalScreen';
 import UsernameBadge from './UsernameBadge';
 import { useUsernameAvailability } from './useUsernameAvailability';
 
@@ -26,7 +27,10 @@ export default function GoogleUsernameScreen({ idToken, onBack, onSuccess }: Pro
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legalDocument, setLegalDocument] = useState<LegalDocument | null>(null);
   const nameState = useUsernameAvailability(username, true);
+
+  if (legalDocument) return <LegalScreen document={legalDocument} onBack={() => setLegalDocument(null)} />;
 
   /** Validates the username locally, then asks the server to create the account. */
   const submit = async () => {
@@ -77,6 +81,12 @@ export default function GoogleUsernameScreen({ idToken, onBack, onSuccess }: Pro
 
         {error && <Text style={s.error}>{error}</Text>}
 
+        <Text style={s.terms}>
+          By creating an account you agree to the{' '}
+          <Text style={s.termsLink} accessibilityRole="link" onPress={() => setLegalDocument('terms')}>Terms</Text> and{' '}
+          <Text style={s.termsLink} accessibilityRole="link" onPress={() => setLegalDocument('privacy')}>Privacy Policy</Text>.
+        </Text>
+
         <Pressable
           style={({ pressed }) => [s.primary, (pressed || busy) && { opacity: 0.8 }]}
           onPress={submit}
@@ -97,6 +107,8 @@ const s = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingVertical: 4, marginBottom: 12 },
   title: { fontSize: 34, lineHeight: 36, fontWeight: '800', letterSpacing: -0.6, color: A.ink },
   body: { fontSize: 13, lineHeight: 18, color: A.muted },
+  terms: { fontSize: 11, lineHeight: 16, color: A.muted, textAlign: 'center' },
+  termsLink: { color: A.ink, textDecorationLine: 'underline' },
   error: { color: A.red, fontSize: 14 },
   primary: { height: 52, borderRadius: 26, backgroundColor: A.maroon, alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: '#fff', fontSize: 15, fontWeight: '600' },
