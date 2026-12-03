@@ -263,7 +263,7 @@ function FriendRow({
   const kebab = useRef<ViewRef>(null);
   return (
     <Pressable style={s.row} onPress={onOpen}>
-      <Avatar name={friend.name} size={40} />
+      <Avatar name={friend.name} username={friend.username} size={40} />
       <View style={{ flex: 1 }}>
         <Text style={s.name} numberOfLines={1}>{friend.name}</Text>
         {friend.muted ? (

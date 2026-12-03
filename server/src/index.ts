@@ -193,6 +193,24 @@ app.get("/auth/username-available", usernameCheckLimit, async (req: Request, res
   }
 });
 
+// Public: sends the browser or app to this user's profile photo, as a 256px square. 404 if they have none.
+// It is an image address, so it can't require a login: <Image> just loads it.
+app.get("/users/:username/photo", async (req: Request, res: Response) => {
+  const username = String(req.params.username ?? "");
+  if (!USERNAME_RE.test(username)) return res.status(404).end();
+  try {
+    const { rows } = await pool.query("SELECT photo_url FROM users WHERE lower(username) = lower($1)", [username]);
+    const url: string | null = rows[0]?.photo_url ?? null;
+    if (!url) return res.status(404).end();
+    // Cloudinary resizes from instructions in the link: fill a 256px square, in a small modern format
+    res.set("Cache-Control", "public, max-age=300");
+    res.redirect(302, url.replace("/image/upload/", "/image/upload/c_fill,w_256,h_256,f_auto,q_auto/"));
+  } catch (e) {
+    console.error("GET /users/:username/photo failed:", e);
+    res.status(500).end();
+  }
+});
+
 // ---------- routes and friends ----------
 app.use("/routes", liveRouter);
 app.use("/routes", routesRouter);

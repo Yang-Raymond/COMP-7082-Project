@@ -2,17 +2,17 @@
 // "Expires in" choice (24 h / 3 days / 1 week / Public), a searchable 3-column grid of friends to pick (with Select all)
 // and a pinned send button. The screen only collects the choice; the parent saves, uploads and sends it via `onSend`.
 // If `onSend` rejects the error is shown above the button and the screen stays open so the user can retry.
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Avatar from '../components/Avatar';
 import RouteSketch from '../components/RouteSketch';
 import SegmentedTabs from '../components/SegmentedTabs';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { RouteDraft } from '../hooks/useRouteRecorder';
-import { cleanError, getFriends, type Friend } from '../services/friends';
 import { formatKm, formatMinSec } from '../services/format';
+import { cleanError, getFriends, type Friend } from '../services/friends';
 
 /** How long the challenge stays open, or 'public' for a public route with no expiry. */
 export type ChallengeExpiry = '24h' | '3d' | '1w' | 'public';
@@ -230,7 +230,7 @@ export default function SendChallengeScreen({ draft, name, onClose, onSend, expi
               accessibilityLabel={item.name || item.username}
             >
               <View>
-                <Avatar name={item.name || item.username} size={AVATAR_SIZE} />
+                <Avatar name={item.name || item.username} username={item.username} size={AVATAR_SIZE} />
                 {checked && (
                   <View style={s.check}>
                     <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
