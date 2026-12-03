@@ -1,5 +1,5 @@
 // Record screen. Before recording: GPS pill, Run/Ride toggle, a rounded map card with a locate button (re-centers and locks onto the user) and a
-// full-width Start button. Start runs a full-screen 3-2-1-GO countdown (Cancel until GO) and recording begins at GO. While recording
+// full-width Start button. Start (once the shell confirms location is usable) runs a full-screen 3-2-1-GO countdown (Cancel until GO) and recording begins at GO. While recording
 // or paused: GPS pill, a rounded map card with the user's path, a big timer, Distance / Pace / Elev. stats and
 // Stop / Pause controls. Pausing remembers the spot and Resume stays disabled until the user is back within 5 m
 // of it. If the GPS signal stays lost the recording ends and goes to the save screen with what was recorded
@@ -57,14 +57,16 @@ interface Props {
   draft: RouteDraft | null;
   onDraft: (d: RouteDraft | null) => void;
   onSaved: () => void;
+  /** Called when Start is tapped. The shell checks location first, then starts `countdown`. */
+  onStart: () => void;
 }
 
 /**
  * Pre-recording: GPS pill, Run/Ride toggle, map card with re-center button and a Start button. While recording: GPS pill, map card, timer, live
- * stats and Stop / Pause controls, with GPS-loss termination and a resume gate after a pause. Start first shows the
+ * stats and Stop / Pause controls, with GPS-loss termination and a resume gate after a pause. Start asks the shell (onStart) to check location, then shows the
  * countdown. It is checked before the draft/recording branches so GO stays visible after the recorder has started.
  */
-export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }: Props) {
+export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved, onStart }: Props) {
   const { user } = useAuthContext();
   const { position, isLive, lastFixAt: providerFixAt, accuracyM: providerAccuracyM } = useCurrentPosition();
   const mapRef = useRef<GhostMapHandle>(null);
@@ -302,7 +304,7 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved }
 
         <Pressable
           style={s.start}
-          onPress={countdown.start}
+          onPress={onStart}
           accessibilityRole="button"
           accessibilityLabel="Start recording"
         >

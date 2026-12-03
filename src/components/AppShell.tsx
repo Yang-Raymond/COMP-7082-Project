@@ -1,14 +1,15 @@
 // The app's shell: owns the tab state, the record -> save flow, the race flow and the sign-in gate, and switches
 // between the screens in src/screens/. It also loads per-account settings (units, notification preferences),
 // keeps the "challenge ending soon" reminders in step with the To race list, and opens the right tab when a
-// push notification is tapped (see services/notifications.ts).
+// push notification is tapped. Every run/race entry point is gated on location:
+// if location isn't usable the LocationPermissionScreen is shown full-screen first.
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { AuthProvider, SignInPrompt, useAuthContext } from '../auth';
 import { colors } from '../constants/ghostTheme';
 import { useChallenges } from '../hooks/useChallenges';
 import { useCountdown } from '../hooks/useCountdown';
-import { LocationProvider } from '../hooks/useCurrentPosition';
+import { LocationProvider, useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useLiveHeartbeat } from '../hooks/useLiveHeartbeat';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { RouteDraft, useRouteRecorder } from '../hooks/useRouteRecorder';
@@ -17,6 +18,7 @@ import ChallengeDetailScreen from '../screens/ChallengeDetailScreen';
 import ChallengesScreen, { ChallengeTab } from '../screens/ChallengesScreen';
 import FriendsScreen from '../screens/FriendsScreen';
 import HomeScreen from '../screens/HomeScreen';
+import LocationPermissionScreen from '../screens/LocationPermissionScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
 import RaceScreen from '../screens/RaceScreen';
 import RecordScreen from '../screens/RecordScreen';
@@ -49,6 +51,10 @@ function Shell() {
   const [raceRoute, setRaceRoute] = useState<SavedRoute | null>(null);
   const [challengeTab, setChallengeTab] = useState<ChallengeTab>('toRace');
   const [challengeTarget, setChallengeTarget] = useState<ChallengeDetailTarget | null>(null);
+
+  // Action waiting on the location screen. Runs once the user allows location. Always set with setPendingStart(() => action).
+  const [pendingStart, setPendingStart] = useState<(() => void) | null>(null);
+  const { isLocationUsable } = useCurrentPosition();
 
   const rec = useRouteRecorder();
   const countdown = useCountdown({ onGo: rec.start });
@@ -155,7 +161,19 @@ function Shell() {
     setTab('you');
   };
 
-  const startToRaceChallenge = async (c: ToRaceChallenge) => {
+  /**
+   * Runs `action` right away when location is usable. Otherwise parks it in
+   * pendingStart so the location screen shows, and the action runs if the user then allows location.
+   */
+  const whenLocationReady = async (action: () => void) => {
+    if (await isLocationUsable()) action();
+    else setPendingStart(() => action);
+  };
+
+  /** Starts a To race challenge: checks location first, then loads the full route and opens the race. */
+  const startToRaceChallenge = (c: ToRaceChallenge) => whenLocationReady(() => loadAndRace(c));
+
+  const loadAndRace = async (c: ToRaceChallenge) => {
     try {
       const fullRoute = await fetchRoute(c.route.id);
       setChallengeTarget(null);
@@ -179,7 +197,9 @@ function Shell() {
   } else if (activeTab === 'home') {
     content = (
       <HomeScreen
-        onRace={(r) => requireAuth('Sign in to race this challenge.', () => setRaceRoute(r))}
+        onRace={(r) =>
+          requireAuth('Sign in to race this challenge.', () => whenLocationReady(() => setRaceRoute(r)))
+        }
         sharedRoutes={sharedRoutes}
         onAddFriends={() => changeTab('friends')}
         onRecord={() => changeTab('record')}
@@ -190,10 +210,12 @@ function Shell() {
       <ChallengeDetailScreen
         target={challengeTarget}
         onBack={() => setChallengeTarget(null)}
-        onStart={(r) => {
-          setChallengeTarget(null);
-          setRaceRoute(r);
-        }}
+        onStart={(r) =>
+          whenLocationReady(() => {
+            setChallengeTarget(null);
+            setRaceRoute(r);
+          })
+        }
       />
     ) : (
       <ChallengesScreen
@@ -213,13 +235,16 @@ function Shell() {
         draft={draft}
         onDraft={setDraft}
         onSaved={() => changeTab('home')}
+        onStart={() => whenLocationReady(countdown.start)}
       />
     );
   } else if (activeTab === 'friends') {
     content = (
       <FriendsScreen
         onSignIn={goSignIn}
-        onRace={(r) => requireAuth('Sign in to race this challenge.', () => setRaceRoute(r))}
+        onRace={(r) =>
+          requireAuth('Sign in to race this challenge.', () => whenLocationReady(() => setRaceRoute(r)))
+        }
         sharedRoutes={sharedRoutes}
       />
     );
@@ -233,11 +258,29 @@ function Shell() {
     countdown.count !== null ||
     draft !== null ||
     raceRoute !== null ||
+    pendingStart !== null ||
     (activeTab === 'challenges' && challengeTarget !== null);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flex: 1 }}>{content}</View>
+      <View style={{ flex: 1 }}>
+        {pendingStart ? (
+          <LocationPermissionScreen
+            onAllow={() => {
+              const action = pendingStart;
+              setPendingStart(null);
+              action();
+            }}
+            onNotNow={() => {
+              setPendingStart(null);
+              setChallengeTarget(null);
+              changeTab('home');
+            }}
+          />
+        ) : (
+          content
+        )}
+      </View>
       {!fullScreen && <TabBar tab={activeTab} onChange={changeTab} badges={{ challenges: challenges.toRaceCount }} />}
       {prompt && <SignInPrompt reason={prompt.reason} onSignIn={goSignIn} onCancel={dismissPrompt} />}
     </View>

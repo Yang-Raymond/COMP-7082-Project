@@ -6,6 +6,7 @@
 // If location is enabled later, a services poll starts the watch without prompting again.
 // If it is turned off, the same poll stops the watch and marks the position as no longer live.
 // A user action (requestLocation) can show the dialog again on demand.
+// isLocationUsable() checks, without prompting, whether permission is granted and services are on (used to gate runs and races).
 // It also exposes when the last live fix arrived and its accuracy (lastFixAt / accuracyM), used by the GPS signal
 // indicator before a run starts and while it is paused.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -53,6 +54,8 @@ interface LocationContextValue {
    * dialog if services are off, then starts the watch. Resolves true when location is usable.
    */
   requestLocation: () => Promise<boolean>;
+  /** Non-prompting: resolves true when foreground permission is granted and location services are on. Errors resolve false. */
+  isLocationUsable: () => Promise<boolean>;
 }
 
 const LocationContext = createContext<LocationContextValue>({
@@ -61,6 +64,7 @@ const LocationContext = createContext<LocationContextValue>({
   lastFixAt: null,
   accuracyM: null,
   requestLocation: async () => false,
+  isLocationUsable: async () => false,
 });
 
 const toLatLng = (f: GpsFix): LatLng => ({ lat: f.lat, lng: f.lng });
@@ -187,12 +191,24 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, []);
 
+  /** Checks permission and services without showing any prompt. Any error counts as not usable. */
+  const isLocationUsable = useCallback(async () => {
+    try {
+      const perm = await Location.getForegroundPermissionsAsync();
+      if (!perm.granted) return false;
+      return await Location.hasServicesEnabledAsync();
+    } catch {
+      return false;
+    }
+  }, []);
+
   const value = {
     position: state.position,
     isLive: state.source === Source.Live,
     lastFixAt: fixInfo?.at ?? null,
     accuracyM: fixInfo?.accuracyM ?? null,
     requestLocation,
+    isLocationUsable,
   };
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }
