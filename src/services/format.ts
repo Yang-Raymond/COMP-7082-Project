@@ -37,7 +37,7 @@ export function formatPace(ms: number, meters: number): string {
  * Meters as kilometres (or miles, when Settings says so) with two decimals and no unit, e.g. 4560 -> "4.56".
  * Put distanceUnit() from services/units.ts next to it for the label.
  */
-export function formatKm(meters: number): string {
+export function formatDistanceValue(meters: number): string {
   return (meters / metersPerUnit()).toFixed(2);
 }
 

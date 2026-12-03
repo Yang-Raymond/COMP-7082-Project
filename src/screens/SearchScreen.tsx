@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, MONO, shadow } from '../constants/ghostTheme';
 import type { Info } from '../hooks/useSharedRoutes';
 import { formatDistance, haversineDistance } from '../services/distance';
-import { formatKm, formatMinSec } from '../services/format';
+import { formatDistanceValue, formatMinSec } from '../services/format';
 import { addRecent, clearRecents, getRecents } from '../services/recentSearches';
 import { distanceUnit, metersPerUnit } from '../services/units';
 import type { LatLng } from '../types/map';
@@ -17,7 +17,7 @@ import type { SavedRoute } from '../types/route';
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
 // Choices are in whatever unit is set (km or mi), so "3" means 3 km or 3 miles
-const DISTANCES: { km: number | null }[] = [{ km: 1 }, { km: 3 }, { km: 5 }, { km: 10 }, { km: null }];
+const DISTANCE_LIMITS: (number | null)[] = [1, 3, 5, 10, null];
 const labelFor = (v: number | null) => (v == null ? 'Any distance' : `Under ${v} ${distanceUnit()}`);
 
 type Place = { id: string; name: string; detail: string; lat: number; lng: number };
@@ -72,7 +72,8 @@ export default function SearchScreen({
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState(initialQuery);
   const [tab, setTab] = useState<'routes' | 'places'>('routes');
-  const [km, setKm] = useState<number | null>(3);
+  // The furthest a route may start from me, in the chosen unit. null means any distance.
+  const [maxDistance, setMaxDistance] = useState<number | null>(3);
   const [menuOpen, setMenuOpen] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
   const [places, setPlaces] = useState<Place[]>([]);
@@ -95,10 +96,10 @@ export default function SearchScreen({
       .filter((r) => r.name.toLowerCase().includes(q) || (infoOf(r)?.creator ?? '').toLowerCase().includes(q))
       .map((r) => ({ r, d: isLive && position && r.points[0] ? haversineDistance(position, r.points[0]) : null }))
       // Without a live location we can't measure, so nothing is hidden by distance
-      .filter((x) => km == null || x.d == null || x.d <= km * metersPerUnit());
+      .filter((x) => maxDistance == null || x.d == null || x.d <= maxDistance * metersPerUnit());
     list.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity) || a.r.name.localeCompare(b.r.name));
     return list;
-  }, [q, routes, infoOf, isLive, position, km]);
+  }, [q, routes, infoOf, isLive, position, maxDistance]);
 
   // Places: wait for a pause in typing, and drop answers that arrive late
   useEffect(() => {
@@ -142,7 +143,7 @@ export default function SearchScreen({
     onSubmitQuery(text);
   };
 
-  const distLabel = labelFor(km);
+  const distLabel = labelFor(maxDistance);
 
   return (
     <View style={[s.root, { paddingTop: insets.top + 12 }]}>
@@ -184,10 +185,10 @@ export default function SearchScreen({
 
       {menuOpen && (
         <View style={[s.menu, shadow]}>
-          {DISTANCES.map((d) => (
-            <Pressable key={String(d.km)} style={s.menuItem} onPress={() => { setKm(d.km); setMenuOpen(false); }}>
-              <Text style={[s.menuText, d.km === km && { fontWeight: '700', color: colors.primary }]}>{labelFor(d.km)}</Text>
-              {d.km === km && <Ionicons name="checkmark" size={16} color={colors.primary} />}
+          {DISTANCE_LIMITS.map((limit) => (
+            <Pressable key={String(limit)} style={s.menuItem} onPress={() => { setMaxDistance(limit); setMenuOpen(false); }}>
+              <Text style={[s.menuText, limit === maxDistance && { fontWeight: '700', color: colors.primary }]}>{labelFor(limit)}</Text>
+              {limit === maxDistance && <Ionicons name="checkmark" size={16} color={colors.primary} />}
             </Pressable>
           ))}
         </View>
@@ -197,7 +198,7 @@ export default function SearchScreen({
         {tab === 'routes' && q.length > 0 && (
           results.length === 0 ? (
             <Text style={s.empty}>
-              {km != null && isLive ? `No routes found under ${km} ${distanceUnit()}. Try a wider distance.` : 'No routes found.'}
+              {maxDistance != null && isLive ? `No routes found under ${maxDistance} ${distanceUnit()}. Try a wider distance.` : 'No routes found.'}
             </Text>
           ) : (
             results.map(({ r, d }) => (
@@ -205,7 +206,7 @@ export default function SearchScreen({
                 <View style={{ flex: 1 }}>
                   <Text style={s.cardTitle} numberOfLines={1}>{r.name}</Text>
                   <Text style={s.cardSub} numberOfLines={1}>
-                    {[`${formatKm(r.distanceMeters)} ${distanceUnit()}`, d != null ? `${formatDistance(d)} away` : null].filter(Boolean).join(' · ')}
+                    {[`${formatDistanceValue(r.distanceMeters)} ${distanceUnit()}`, d != null ? `${formatDistance(d)} away` : null].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 <Text style={s.cardTime}>{formatMinSec(r.durationMs)}</Text>

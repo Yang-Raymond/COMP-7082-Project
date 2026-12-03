@@ -12,7 +12,7 @@ import GhostMap from '../components/GhostMap';
 import { colors, shadow } from '../constants/ghostTheme';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { formatDistance, haversineDistance } from '../services/distance';
-import { formatKm, formatMinSec } from '../services/format';
+import { formatDistanceValue, formatMinSec } from '../services/format';
 import { cleanError } from '../services/friends';
 import { getLeaderboard, Leaderboard } from '../services/leaderboard';
 import { fetchRoute } from '../services/serverRoutes';
@@ -126,7 +126,7 @@ export default function ChallengeDetailScreen({ target, onBack, onStart }: Props
     body = (
       <>
         <View style={s.stats}>
-          <Stat label="Distance" value={`${formatKm(route.distanceMeters)}${distanceUnit()}`} />
+          <Stat label="Distance" value={`${formatDistanceValue(route.distanceMeters)}${distanceUnit()}`} />
           <Stat label="Elev" value={formatElevation(route.elevationGainMeters ?? 0)} />
           <Stat label={thirdLabel} value={thirdMs != null ? formatMinSec(thirdMs) : '–'} />
         </View>

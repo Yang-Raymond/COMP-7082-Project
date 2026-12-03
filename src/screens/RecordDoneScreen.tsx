@@ -12,7 +12,7 @@ import NameRunModal from '../components/NameRunModal';
 import { colors } from '../constants/ghostTheme';
 import { RouteDraft } from '../hooks/useRouteRecorder';
 import { maxElevation } from '../services/elevation';
-import { formatClock, formatKm, formatPace } from '../services/format';
+import { formatClock, formatDistanceValue, formatPace } from '../services/format';
 import { topSpeed } from '../services/speed';
 import SendChallengeScreen, { ChallengeChoice } from './SendChallengeScreen';
 import { distanceUnit, formatElevation, useUnits } from '../services/units';
@@ -55,7 +55,7 @@ export default function RecordDoneScreen({ draft, onSave, onChallenge, expiryLoc
 
 const stats = [
   { label: 'Time', value: formatClock(draft.durationMs), unit: '' },
-  { label: 'Distance', value: formatKm(draft.distanceMeters), unit: distanceUnit() },
+  { label: 'Distance', value: formatDistanceValue(draft.distanceMeters), unit: distanceUnit() },
   { label: 'Avg Pace', value: formatPace(draft.durationMs, draft.distanceMeters), unit: `/ ${distanceUnit()}` },
   { label: 'Top Speed',
       value: top === null ? '--' : (top * (isMiles ? 2.23694 : 3.6)).toFixed(1),

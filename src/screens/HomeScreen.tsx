@@ -37,6 +37,7 @@ import type { GhostMapHandle, LatLng } from '../types/map';
 import { ActivityType, SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
 import SearchScreen from './SearchScreen';
+import { isOwnedBy, isUploaded, uploadedServerId } from '../services/routeInfo';
 
 const MAX_AVATARS = 3;
 
@@ -74,7 +75,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
 
   // Local storage is shared by everyone who signs in on this phone, so only show (and allow deleting) the
   // signed-in user's own routes from it. Routes with no ownerId belong to nobody and are hidden.
-  const isMine = (r: SavedRoute) => r.ownerId === user?.id;
+  const isMine = (r: SavedRoute) => isOwnedBy(r, myId);
 
   const visible = useMemo(
     () =>
@@ -127,7 +128,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
       visible
         .filter((r) => r.points[0])
         .map((r) => {
-          const mine = r.ownerId === user?.id;
+          const mine = isOwnedBy(r, user?.id);
           return {
             id: r.id,
             coordinate: r.points[0],
@@ -159,8 +160,8 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
 
   /** Opens the leaderboard of an uploaded route. A route that only lives on this phone has none. */
   const openBoard = (r: SavedRoute) => {
-    const up = r.upload;
-    if (up?.state === 'done') setBoard({ id: up.serverId, name: r.name });
+    const serverId = uploadedServerId(r);
+    if (serverId) setBoard({ id: serverId, name: r.name });
     else showNotice('Leaderboard', 'Choose Save & Challenge when you save a route to give it a leaderboard.');
   };
 
@@ -173,7 +174,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   const confirmRemove = (r: SavedRoute) =>
     confirmAction(
       `Delete ${r.name}?`,
-      r.upload?.state === 'done'
+      isUploaded(r)
         ? "It will be removed from this phone and for everyone who can see it. This can't be undone."
         : "It will be removed from this phone. This can't be undone.",
       'Delete',

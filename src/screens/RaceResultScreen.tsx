@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import MapCard from '../components/activity/MapCard';
 import GhostMap from '../components/GhostMap';
 import { colors } from '../constants/ghostTheme';
-import { formatKm, formatMinSec, formatPace } from '../services/format';
+import { formatDistanceValue, formatMinSec, formatPace } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { LatLng } from '../types/map';
 import type { SavedRoute } from '../types/route';
@@ -88,7 +88,7 @@ export default function RaceResultScreen({
   const theirsPace = formatPace(opponentMs, route.distanceMeters);
   const mineTime = terminated ? '-:--' : formatMinSec(result.mineMs);
   const minePace = terminated ? '--:--' : formatPace(result.mineMs, distanceM);
-  const mineKm = terminated ? '-.--' : formatKm(distanceM);
+  const mineKm = terminated ? '-.--' : formatDistanceValue(distanceM);
   const mineElev = terminated ? '--' : String(Math.round(elevationGainM));
 
   const won = result.kind === 'won';

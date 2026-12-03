@@ -1,7 +1,7 @@
 // The Time and Distance figures under a route on the profile.
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/ghostTheme';
-import { formatKm, formatMinSec } from '../../services/format';
+import { formatDistanceValue, formatMinSec } from '../../services/format';
 import { distanceUnit } from '../../services/units';
 import type { SavedRoute } from '../../types/route';
 
@@ -9,7 +9,7 @@ export default function RouteStats({ route }: { route: SavedRoute }) {
   return (
     <View style={s.stats}>
       <Stat label="Time" value={formatMinSec(route.durationMs)} unit="min" />
-      <Stat label="Distance" value={formatKm(route.distanceMeters)} unit={distanceUnit()} />
+      <Stat label="Distance" value={formatDistanceValue(route.distanceMeters)} unit={distanceUnit()} />
     </View>
   );
 }

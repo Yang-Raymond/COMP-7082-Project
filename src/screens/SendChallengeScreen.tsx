@@ -11,7 +11,7 @@ import RouteSketch from '../components/RouteSketch';
 import SegmentedTabs from '../components/SegmentedTabs';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { RouteDraft } from '../hooks/useRouteRecorder';
-import { formatKm, formatMinSec } from '../services/format';
+import { formatDistanceValue, formatMinSec } from '../services/format';
 import { distanceUnit } from '../services/units';
 import { cleanError, getFriends, type Friend } from '../services/friends';
 
@@ -147,7 +147,7 @@ export default function SendChallengeScreen({ draft, name, onClose, onSend, expi
             {name}
           </Text>
           <Text style={s.cardMeta}>
-            {formatKm(draft.distanceMeters)} {distanceUnit()} · your time {formatMinSec(draft.durationMs)}
+            {formatDistanceValue(draft.distanceMeters)} {distanceUnit()} · your time {formatMinSec(draft.durationMs)}
           </Text>
         </View>
       </View>

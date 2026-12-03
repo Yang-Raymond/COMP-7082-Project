@@ -26,7 +26,7 @@ import { useGpsSignal } from '../hooks/useGpsSignal';
 import { useResumeGate } from '../hooks/useResumeGate';
 import { RouteDraft, saveDraft, useRouteRecorder } from '../hooks/useRouteRecorder';
 import { formatDistance } from '../services/distance';
-import { formatClock, formatKm, formatPace } from '../services/format';
+import { formatClock, formatDistanceValue, formatPace } from '../services/format';
 import { uploadPendingRoutes } from '../services/routeSync';
 import { uploadRouteNow } from '../services/challengeRun';
 import { sendChallenge } from '../services/challenges';
@@ -258,7 +258,7 @@ export default function RecordScreen({ rec, countdown, draft, onDraft, onSaved, 
           <LiveStats
             timer={formatClock(rec.elapsedMs)}
             stats={[
-              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: distanceUnit() },
+              { label: 'Distance', value: formatDistanceValue(rec.distanceMeters), unit: distanceUnit() },
               { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: `/ ${distanceUnit()}` },
               { label: 'Elev.',
                 value: formatElevation(rec.elevationGainMeters).split(' ')[0],

@@ -3,11 +3,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, MONO, shadow } from '../constants/ghostTheme';
 import type { Info } from '../hooks/useSharedRoutes';
-import { formatKm, formatMinSec, timeAgo } from '../services/format';
+import { formatDistanceValue, formatMinSec, timeAgo } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { SavedRoute } from '../types/route';
 import Avatar from './Avatar';
 import VisibilityPill from './VisibilityPill';
+import { activityOf, isPhoneOnly } from '../services/routeInfo';
 
 interface Props {
   route: SavedRoute;
@@ -29,7 +30,7 @@ interface Props {
 }
 
 export default function ChallengeCard({ route: r, mine, info, owner, away, challenged = false, finished = false, expanded, onPress, onStart, onBoard, onDelete }: Props) {
-  const activity = (r.activity ?? 'run') === 'bike' ? 'Bike' : 'Run';
+  const activity = activityOf(r) === 'bike' ? 'Bike' : 'Run';
   // A friend's route that merely shows up here is not a challenge: only one they sent to me is
   const wasChallenged = !mine && challenged && !!info?.creator;
   const title = wasChallenged ? `${info!.creator} challenged you` : r.name;
@@ -49,7 +50,7 @@ export default function ChallengeCard({ route: r, mine, info, owner, away, chall
         <View style={{ flex: 1 }}>
           <View style={s.titleRow}>
             <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
-            <VisibilityPill visibility={r.visibility} local={mine && !r.upload} />
+            <VisibilityPill visibility={r.visibility} local={mine && isPhoneOnly(r)} />
           </View>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>
         </View>
@@ -69,7 +70,7 @@ export default function ChallengeCard({ route: r, mine, info, owner, away, chall
             <View style={s.stat}>
               <Text style={s.statLabel}>Distance</Text>
               <Text style={s.statValue}>
-                {formatKm(r.distanceMeters)}
+                {formatDistanceValue(r.distanceMeters)}
                 <Text style={s.statUnit}> {distanceUnit()}</Text>
               </Text>
             </View>

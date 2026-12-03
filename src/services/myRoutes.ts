@@ -1,5 +1,6 @@
 // The signed-in person's own routes, put together from this phone and the server. Pure, so it can be unit tested.
 import type { SavedRoute } from '../types/route';
+import { isOwnedBy, uploadedServerId } from './routeInfo';
 
 const SERVER_PREFIX = 'server-';
 
@@ -16,8 +17,8 @@ export const serverIdOf = (appId: string) => (appId.startsWith(SERVER_PREFIX) ? 
  * The server's copies are marked as mine, so screens can treat both kinds the same.
  */
 export function mergeMyRoutes(onThisPhone: SavedRoute[], published: SavedRoute[], userId: number | undefined): SavedRoute[] {
-  const local = onThisPhone.filter((r) => r.ownerId === userId);
-  const uploadedFromHere = new Set(local.flatMap((r) => (r.upload?.state === 'done' ? [r.upload.serverId] : [])));
+  const local = onThisPhone.filter((r) => isOwnedBy(r, userId));
+  const uploadedFromHere = new Set(local.map(uploadedServerId).filter((id) => id !== null));
   const elsewhere = published.filter((r) => !uploadedFromHere.has(serverIdOf(r.id))).map((r) => ({ ...r, ownerId: userId }));
   return [...local, ...elsewhere];
 }

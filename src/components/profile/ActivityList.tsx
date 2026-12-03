@@ -7,6 +7,7 @@ import type { RouteVisibility, SavedRoute } from '../../types/route';
 import VisibilityPill from '../VisibilityPill';
 import RouteStats from './RouteStats';
 import { profileText } from './styles';
+import { isPhoneOnly, isUploaded } from '../../services/routeInfo';
 
 interface Props {
   routes: SavedRoute[];
@@ -26,7 +27,7 @@ export default function ActivityList({ routes, changingId, onChangeVisibility, o
         <View key={r.id} style={s.activity}>
           <Text style={profileText.name} numberOfLines={1}>{r.name}</Text>
           <Text style={profileText.date}>{formatDateTime(r.createdAt)}{uploadLabel(r)}</Text>
-          {r.upload?.state === 'done' && (
+          {isUploaded(r) && (
             <View style={s.visRow}>
               <Text style={s.visLabel}>Visibility</Text>
               <VisibilityChoice
@@ -36,7 +37,7 @@ export default function ActivityList({ routes, changingId, onChangeVisibility, o
               />
             </View>
           )}
-          {!r.upload && (
+          {isPhoneOnly(r) && (
             <View style={s.visRow}>
               <VisibilityPill local />
               <View style={{ flex: 1 }} />

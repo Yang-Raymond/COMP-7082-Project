@@ -4,6 +4,7 @@ import type { LatLng } from '../types/map';
 import type { ActivityType, SavedRoute } from '../types/route';
 import { haversineDistance } from './distance';
 import { serverIdOf } from './myRoutes';
+import { activityOf, isOwnedBy } from './routeInfo';
 
 /** Audience filter group: routes from friends, other people's public routes, or my own routes. */
 export type Audience = 'friends' | 'public' | 'mine';
@@ -29,10 +30,10 @@ export function filterExploreRoutes(routes: SavedRoute[], info: Record<string, I
     const i = info[serverIdOf(r.id)];
     return (
       (r.name.toLowerCase().includes(q) || (i?.creator ?? '').toLowerCase().includes(q)) &&
-      (activity === null || (r.activity ?? 'run') === activity) &&
+      (activity === null || activityOf(r) === activity) &&
       (audience !== 'friends' || !!i?.byFriend) &&
-      (audience !== 'public' || (r.visibility === 'public' && r.ownerId !== myId)) &&
-      (audience !== 'mine' || r.ownerId === myId)
+      (audience !== 'public' || (r.visibility === 'public' && !isOwnedBy(r, myId))) &&
+      (audience !== 'mine' || isOwnedBy(r, myId))
     );
   });
   if (position) {

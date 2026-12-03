@@ -9,6 +9,7 @@ import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
 import { getRoutes, updateRoute } from '../services/storage';
 import { makeUuid } from '../services/uuid';
 import type { RouteVisibility, SavedRoute } from '../types/route';
+import { isPhoneOnly, uploadedServerId } from '../services/routeInfo';
 
 export function useMyRoutes(userId: number | undefined) {
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
@@ -46,10 +47,11 @@ export function useMyRoutes(userId: number | undefined) {
 
   /** Switches one of my uploaded routes between public and private: the server first, then the copy on this phone. */
   const changeVisibility = async (r: SavedRoute, visibility: RouteVisibility) => {
-    if (r.upload?.state !== 'done' || changingId) return;
+    const serverId = uploadedServerId(r);
+    if (!serverId || changingId) return;
     setChangingId(r.id);
     try {
-      await setRouteVisibility(r.upload.serverId, visibility);
+      await setRouteVisibility(serverId, visibility);
       await updateRoute(r.id, { visibility });
       setRoutes((list) => list.map((x) => (x.id === r.id ? { ...x, visibility } : x)));
     } catch (e) {
@@ -64,7 +66,7 @@ export function useMyRoutes(userId: number | undefined) {
    * route, so the normal uploader sends it and retries if the phone is offline. It starts private (me and my friends).
    */
   const publish = async (r: SavedRoute) => {
-    if (r.upload) return;
+    if (!isPhoneOnly(r)) return;
     const patch = { clientId: makeUuid(), visibility: 'private' as const, upload: { state: 'pending' as const } };
     await updateRoute(r.id, patch);
     setRoutes((list) => list.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));

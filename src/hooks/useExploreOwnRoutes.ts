@@ -6,6 +6,7 @@ import { appIdFor, mergeMyRoutes } from '../services/myRoutes';
 import { archiveRoute, fetchMyRoutes } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { SavedRoute } from '../types/route';
+import { isOwnedBy, uploadedServerId } from '../services/routeInfo';
 
 export function useExploreOwnRoutes(myId: number | undefined) {
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
@@ -42,11 +43,11 @@ export function useExploreOwnRoutes(myId: number | undefined) {
    * Returns false, after telling the user, when the server couldn't be reached and nothing was deleted.
    */
   const removeRoute = async (r: SavedRoute): Promise<boolean> => {
-    if (r.ownerId !== myId) return false;
-    const up = r.upload;
-    if (up?.state === 'done') {
+    if (!isOwnedBy(r, myId)) return false;
+    const serverId = uploadedServerId(r);
+    if (serverId) {
       try {
-        await archiveRoute(up.serverId);
+        await archiveRoute(serverId);
       } catch (e) {
         showNotice('Delete route', cleanError(e, "Couldn't delete it from the server. Try again."));
         return false;
@@ -55,8 +56,8 @@ export function useExploreOwnRoutes(myId: number | undefined) {
     await deleteRoute(r.id);
     setRoutes(await getRoutes());
     // Drop it from the server's list too, or a route that isn't on this phone would stay on screen
-    if (up?.state === 'done') {
-      const gone = appIdFor(up.serverId);
+    if (serverId) {
+      const gone = appIdFor(serverId);
       setPublished((p) => (p ? { ...p, routes: p.routes.filter((x) => x.id !== gone) } : p));
     }
     return true;

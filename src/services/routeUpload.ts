@@ -7,6 +7,7 @@
 // The storage, login and fetch it uses are passed in, so this file has no React Native imports
 // and can be tested on its own. routeSync.ts wires it to the real ones.
 import type { RouteUpload, SavedRoute } from '../types/route';
+import { activityOf } from './routeInfo';
 
 /** Who is signed in right now: the token to send, and the account id routes are matched against. */
 export interface UploadAccount {
@@ -132,7 +133,7 @@ function toUploadBody(r: SavedRoute) {
   return {
     clientId: r.clientId,
     name: r.name.replace(CONTROL_CHARS, ' ').trim().slice(0, 100) || 'Route', // the server allows 1 to 100 characters
-    activity: r.activity ?? 'run',
+    activity: activityOf(r),
     // Routes saved before the Public/Private choice existed have none, and stay private
     visibility: r.visibility ?? 'private',
     createdAt: r.createdAt,

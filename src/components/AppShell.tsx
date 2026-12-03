@@ -33,6 +33,7 @@ import { setUnits, useUnits } from '../services/units';
 import type { ChallengeDetailTarget, ToRaceChallenge } from '../types/challenge';
 import { SavedRoute } from '../types/route';
 import TabBar, { Tab } from './TabBar';
+import { uploadedServerId } from '../services/routeInfo';
 
 /** Root component: wraps the shell in the auth and app-wide location providers. */
 export default function AppShell() {
@@ -65,8 +66,7 @@ function Shell() {
   // The signed-in user's challenges (To race, Sent, Finished): used by the Challenges tab and its badge
   const challenges = useChallenges(session?.user?.id);
   // While racing a route that's on the server, tell the server so the route's creator sees "Live now"
-  const racing = raceRoute?.upload;
-  useLiveHeartbeat(racing?.state === 'done' ? racing.serverId : null);
+  useLiveHeartbeat(raceRoute ? uploadedServerId(raceRoute) : null);
 
   // The chosen distance unit (km or mi): load it for this account, and re-render every screen when it changes
   useUnits();

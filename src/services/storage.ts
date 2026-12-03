@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SavedRoute } from '../types/route';
 import type { LatLng } from '../types/map';
 import { parseLatLng } from './location';
+import { isOwnedBy } from './routeInfo';
 
 const KEY = 'ghost-racer:routes';
 const LAST_LOCATION_KEY = 'ghost-racer:last-location';
@@ -36,8 +37,8 @@ export async function deleteRoute(id: string): Promise<void> {
 export async function deleteRoutesForUser(userId: number): Promise<string[]> {
   let removedIds: string[] = [];
   await changeRoutes((routes) => {
-    removedIds = routes.filter((r) => r.ownerId === userId).map((r) => r.id);
-    return routes.filter((r) => r.ownerId !== userId);
+    removedIds = routes.filter((r) => isOwnedBy(r, userId)).map((r) => r.id);
+    return routes.filter((r) => !isOwnedBy(r, userId));
   });
   return removedIds;
 }

@@ -46,3 +46,7 @@ test('a route still uploading does not hide a published one', () => {
 test('signed out: nothing from the phone is shown', () => {
   assert.deepEqual(mergeMyRoutes([route({ id: 'mine', ownerId: 1 })], [], undefined).length, 0);
 });
+
+test('signed out: a route with no owner is not shown either', () => {
+  assert.deepEqual(mergeMyRoutes([route({ id: 'old' })], [], undefined).length, 0);
+});

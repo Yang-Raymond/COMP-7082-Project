@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, MONO, shadow } from '../constants/ghostTheme';
-import { formatKm, formatMinSec, timeAgo } from '../services/format';
+import { formatDistanceValue, formatMinSec, timeAgo } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { RecentChallenge } from '../services/recentChallenges';
 import Avatar from './Avatar';
@@ -54,7 +54,7 @@ export default function RecentChallenges({ items, awayOf, onStart, onBoard }: Pr
                   <View style={s.stat}>
                     <Text style={s.statLabel}>Distance</Text>
                     <Text style={s.statValue}>
-                      {formatKm(c.distanceMeters)}
+                      {formatDistanceValue(c.distanceMeters)}
                       <Text style={s.statUnit}> {distanceUnit()}</Text>
                     </Text>
                   </View>

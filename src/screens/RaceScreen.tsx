@@ -32,12 +32,13 @@ import { COUNTDOWN_FROM, START_RADIUS_M, useRaceStart } from '../hooks/useRaceSt
 import { useResumeGate } from '../hooks/useResumeGate';
 import { useRouteRecorder } from '../hooks/useRouteRecorder';
 import { formatDistance } from '../services/distance';
-import { formatClock, formatKm, formatMinSec, formatPace } from '../services/format';
+import { formatClock, formatDistanceValue, formatMinSec, formatPace } from '../services/format';
 import { distanceUnit } from '../services/units';
 import { submitRun } from '../services/leaderboard';
 import type { GhostMapHandle } from '../types/map';
 import { SavedRoute } from '../types/route';
 import RaceResultScreen, { type RaceResult } from './RaceResultScreen';
+import { uploadedServerId } from '../services/routeInfo';
 
 /** Why a race was discarded without a result. */
 type EndedKind = 'offRoute' | 'gpsLost' | 'stopped';
@@ -100,8 +101,7 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
   const { delta } = useGhostRace(route, rec.points);
 
   // The server's id for this route. Only routes that were uploaded or loaded from the server have one.
-  const up = route.upload;
-  const serverId = up?.state === 'done' ? up.serverId : null;
+  const serverId = uploadedServerId(route);
 
   // Every ghost in this race at the current time.
   const ghosts = useGhosts(route, serverId, rec.elapsedMs);
@@ -309,9 +309,9 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
           <LiveStats
             timer={formatClock(rec.elapsedMs)}
             stats={[
-              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: distanceUnit() },
+              { label: 'Distance', value: formatDistanceValue(rec.distanceMeters), unit: distanceUnit() },
               { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: `/${distanceUnit()}` },
-              { label: 'To go', value: formatKm(Math.max(0, route.distanceMeters - rec.distanceMeters)), unit: distanceUnit() },
+              { label: 'To go', value: formatDistanceValue(Math.max(0, route.distanceMeters - rec.distanceMeters)), unit: distanceUnit() },
             ]}
           />
         ) : (
