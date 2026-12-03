@@ -7,7 +7,6 @@ import { readJSON, writeJSON } from './storage';
 
 const CLOUD_NAME = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME ?? 'bu1f3e7o';
 const UPLOAD_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET ?? 'ghostracer_avatars';
-const MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', webp: 'image/webp' };
 const key = (userId: number) => `ghost-racer:profile-photo:${userId}`;
 
 // iOS can move the app's folder when the app is reinstalled or rebuilt, so only the file name is
@@ -83,10 +82,10 @@ export async function recoverPickedPhoto(userId: number): Promise<string | null>
  */
 export async function shareProfilePhoto(uri: string): Promise<void> {
   try {
-    const ext = /\.(jpe?g|png|heic|webp)$/i.exec(uri)?.[1].toLowerCase() ?? 'jpg';
     const form = new FormData();
-    // React Native's FormData takes a file as { uri, name, type }; the web typings don't know that shape
-    form.append('file', { uri, name: `avatar.${ext}`, type: MIME[ext] } as unknown as Blob);
+    // Expo's fetch can't send React Native's old { uri, name, type } file part. It takes a file-system File,
+    // which brings its own name, type and bytes. File doesn't extend Blob, hence the cast.
+    form.append('file', new File(uri) as unknown as Blob);
     form.append('upload_preset', UPLOAD_PRESET);
     const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: 'POST', body: form });
     const data = await res.json().catch(() => null);
