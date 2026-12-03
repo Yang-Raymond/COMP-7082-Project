@@ -29,7 +29,7 @@ import { getProfilePhoto } from '../services/profilePhoto';
 import type { RecentChallenge } from '../services/recentChallenges';
 import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
-import type { FinishedChallenge } from '../types/challenge';
+import type { FinishedChallenge, ToRaceChallenge } from '../types/challenge';
 import type { GhostMapHandle, LatLng } from '../types/map';
 import { ActivityType, SavedRoute } from '../types/route';
 import LeaderboardScreen from './LeaderboardScreen';
@@ -57,13 +57,15 @@ interface Props {
   sharedRoutes: SharedRoutes;
   /** Challenges the user has finished, so their cards can say so. */
   finishedChallenges: FinishedChallenge[];
+  /** Challenges friends sent the user that are still waiting to be raced. */
+  toRaceChallenges: ToRaceChallenge[];
   /** "Add friends" button in the empty state. */
   onAddFriends?: () => void;
   /** "Record a route" button in the empty state. */
   onRecord?: () => void;
 }
 
-export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, onAddFriends, onRecord }: Props) {
+export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, toRaceChallenges, onAddFriends, onRecord }: Props) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<GhostMapHandle>(null);
   const [following, setFollowing] = useState(false);
@@ -141,6 +143,13 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
   const finishedIds = useMemo(
     () => new Set(finishedChallenges.filter((c) => c.role === 'received').map((c) => c.id)),
     [finishedChallenges]
+  );
+
+  // Server route ids of every challenge a friend really sent me, raced or not. A friend's route that isn't in
+  // here was only shared, so its card must not say "challenged you".
+  const challengedIds = useMemo(
+    () => new Set([...toRaceChallenges.map((c) => c.id), ...finishedIds]),
+    [toRaceChallenges, finishedIds]
   );
 
   // The people behind the visible challenges, closest first, for the avatars next to the title
@@ -349,6 +358,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
               info={infoOf(r)}
               owner={mine ? user?.username : infoOf(r)?.creator}
               away={away}
+              challenged={!mine && challengedIds.has(r.id.replace(/^server-/, ''))}
               finished={!mine && finishedIds.has(r.id.replace(/^server-/, ''))}
               expanded={r.id === selectedId}
               onPress={() => onCardPress(r)}

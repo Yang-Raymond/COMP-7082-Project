@@ -208,6 +208,7 @@ function Shell() {
         }
         sharedRoutes={sharedRoutes}
         finishedChallenges={challenges.finished}
+        toRaceChallenges={challenges.toRace}
         onAddFriends={() => changeTab('friends')}
         onRecord={() => changeTab('record')}
       />
