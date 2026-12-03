@@ -1,4 +1,5 @@
-// The signed-in user's profile photo. It stays on this phone: the server doesn't store photos yet.
+// The signed-in user's profile photo. A copy is kept on this phone, and it is shared with other people by uploading
+// it to Cloudinary and saving the link on the server.
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -99,14 +100,26 @@ export async function shareProfilePhoto(uri: string): Promise<void> {
   }
 }
 
-/** Forgets this user's photo and deletes its file. */
-export async function removeProfilePhoto(userId: number): Promise<void> {
+/** Forgets this user's photo on this phone and deletes its file. The server isn't told: see removeProfilePhoto. */
+export async function forgetProfilePhoto(userId: number): Promise<void> {
   known.set(userId, null);
   const name = await readJSON<string>(key(userId));
   await writeJSON(key(userId), null);
   if (name) deleteQuietly(new File(folder(), name));
-  //takes the profile picture down from everyone else's view
-  await authedApi('/account/photo', { photoUrl: null }).catch(() => {});
+}
+
+/**
+ * Takes the signed-in user's photo down for everyone, then forgets it on this phone. The server goes first: if
+ * it can't be reached this throws and the photo stays, so what I see always matches what other people see.
+ */
+export async function removeProfilePhoto(userId: number): Promise<void> {
+  try {
+    await authedApi('/account/photo', { photoUrl: null });
+  } catch (e) {
+    console.warn('Removing the shared profile photo failed:', e);
+    throw new Error("Your photo couldn't be removed. Check your connection and try again.");
+  }
+  await forgetProfilePhoto(userId);
 }
 
 // Copies the picker's file into documents (the picker leaves it in a cache folder the system may empty)

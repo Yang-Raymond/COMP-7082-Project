@@ -16,12 +16,14 @@ export interface ChallengeOutcome {
  * Won when my time is strictly the lowest among the participants, Tied when I share the lowest, Lost otherwise.
  * The comparison time is always the fastest of the other participants, so it works out to the #1's time when I'm not
  * first, the #2's time when I'm first, and the other tied person's time (delta 0) on a tie. The order of
- * `participants` doesn't matter. If there is no `isMe` entry or nobody else, it reports a tie with myself at 0 delta.
+ * `participants` doesn't matter. With nobody else it reports a tie with myself at 0 delta. With no `isMe` entry there
+ * is no time of mine to compare, so it reports a tie at 0 rather than a win nobody raced.
  */
 export function challengeOutcome(participants: FinishedParticipant[]): ChallengeOutcome {
   const me = participants.find((p) => p.isMe);
   const others = participants.filter((p) => !p.isMe);
-  const mineMs = me?.timeMs ?? 0;
+  if (!me) return { result: 'Tied', mineMs: 0, otherMs: 0, deltaMs: 0 };
+  const mineMs = me.timeMs;
   const otherMs = others.length > 0 ? Math.min(...others.map((p) => p.timeMs)) : mineMs;
   const deltaMs = mineMs - otherMs;
   const result = deltaMs < 0 ? 'Won' : deltaMs > 0 ? 'Lost' : 'Tied';

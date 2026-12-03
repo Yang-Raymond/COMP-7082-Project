@@ -15,6 +15,7 @@ import { cleanError, getFriends } from '../services/friends';
 import { getPinnedIds, savePinnedIds } from '../services/pins';
 import { getProfileDetails, ProfileDetails, removeProfileDetails, saveProfileDetails } from '../services/profileDetails';
 import {
+  forgetProfilePhoto,
   getProfilePhoto,
   peekProfilePhoto,
   pickProfilePhoto,
@@ -185,7 +186,7 @@ export default function YouScreen() {
       const removedRouteIds = await deleteRoutesForUser(deletedUserId).catch(() => [] as string[]);
       await Promise.allSettled([
         removeProfileDetails(deletedUserId),
-        removeProfilePhoto(deletedUserId),
+        forgetProfilePhoto(deletedUserId), // the account is gone, so the server has nothing left to take down
         clearLastLocation(),
       ]);
       if (removedRouteIds.length) {
@@ -316,8 +317,12 @@ export default function YouScreen() {
           photoUri
             ? () =>
                 confirmAction('Remove your profile photo?', 'Your initial will show instead.', 'Remove', async () => {
-                  await removeProfilePhoto(user.id).catch(() => {});
-                  setPhoto(null);
+                  try {
+                    await removeProfilePhoto(user.id);
+                    setPhoto(null);
+                  } catch (e) {
+                    showNotice('Profile photo', e instanceof Error ? e.message : "Your photo couldn't be removed.");
+                  }
                 })
             : undefined
         }
