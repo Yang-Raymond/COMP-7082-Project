@@ -12,6 +12,7 @@ import SegmentedTabs from '../components/SegmentedTabs';
 import { colors, shadow } from '../constants/ghostTheme';
 import type { RouteDraft } from '../hooks/useRouteRecorder';
 import { formatKm, formatMinSec } from '../services/format';
+import { distanceUnit } from '../services/units';
 import { cleanError, getFriends, type Friend } from '../services/friends';
 
 /** How long the challenge stays open, or 'public' for a public route with no expiry. */
@@ -146,7 +147,7 @@ export default function SendChallengeScreen({ draft, name, onClose, onSend, expi
             {name}
           </Text>
           <Text style={s.cardMeta}>
-            {formatKm(draft.distanceMeters)} km · your time {formatMinSec(draft.durationMs)}
+            {formatKm(draft.distanceMeters)} {distanceUnit()} · your time {formatMinSec(draft.durationMs)}
           </Text>
         </View>
       </View>

@@ -11,6 +11,7 @@ import ProfileHeader from '../components/ProfileHeader';
 import { colors } from '../constants/ghostTheme';
 import type { SharedRoutes } from '../hooks/useSharedRoutes';
 import { confirmAction, showNotice } from '../services/dialog';
+import { formatKm } from '../services/format';
 import {
   Friend,
   FriendRequest,
@@ -27,6 +28,7 @@ import {
   setMuted,
 } from '../services/friends';
 import { fetchRoute } from '../services/serverRoutes';
+import { distanceUnit } from '../services/units';
 import type { ToRaceChallenge } from '../types/challenge';
 import type { SavedRoute } from '../types/route';
 import AddFriendsScreen from './AddFriendsScreen';
@@ -295,7 +297,7 @@ function FriendRow({
   );
 }
 
-const km = (m: number) => `${(m / 1000).toFixed(2)} km`;
+const km = (m: number) => `${formatKm(m)} ${distanceUnit()}`;
 
 /** A friend's profile: header, mute note, their saved routes (tap one to fetch it and race), and a mute/remove menu. */
 function FriendProfile({

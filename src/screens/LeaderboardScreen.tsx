@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Avatar from '../components/Avatar';
 import { colors } from '../constants/ghostTheme';
 import { formatDateTime, formatKm, formatMinSec } from '../services/format';
+import { distanceUnit } from '../services/units';
 import { cleanError } from '../services/friends';
 import { getLeaderboard, Leaderboard } from '../services/leaderboard';
 
@@ -50,7 +51,7 @@ export default function LeaderboardScreen({ routeId, routeName, onBack }: Props)
         <Text style={s.title} numberOfLines={2}>{data?.route.name ?? routeName}</Text>
         <Text style={s.sub}>
           {data
-            ? `${formatKm(data.route.distanceMeters)} km · ${data.route.activity === 'bike' ? 'Bike' : 'Run'} · ${entries.length} ${entries.length === 1 ? 'runner' : 'runners'}`
+            ? `${formatKm(data.route.distanceMeters)} ${distanceUnit()} · ${data.route.activity === 'bike' ? 'Bike' : 'Run'} · ${entries.length} ${entries.length === 1 ? 'runner' : 'runners'}`
             : 'Leaderboard'}
         </Text>
       </View>

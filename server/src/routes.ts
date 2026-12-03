@@ -312,6 +312,40 @@ routesRouter.get("/shared", async (req: Request, res: Response) => {
   }
 });
 
+// GET /routes/challenges — the most recent races other people ran on YOUR routes, newest first.
+// This has to stay above /:id: Express tries routes in order, and /:id would answer 404 for "challenges".
+routesRouter.get("/challenges", async (req: Request, res: Response) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT ru.id AS run_id, r.id AS route_id, r.name AS route_name, u.username, ru.duration_ms,
+              (extract(epoch FROM ru.started_at) * 1000)::float8 AS started_ms,
+              (SELECT MIN(m.duration_ms) FROM runs m
+                WHERE m.route_id = r.id AND m.user_id = r.creator_id AND NOT m.flagged)::int AS my_best
+         FROM runs ru
+         JOIN routes r ON r.id = ru.route_id
+         JOIN users u ON u.id = ru.user_id
+        WHERE r.creator_id = $1 AND ru.user_id <> $1 AND r.status = 'active' AND NOT ru.flagged
+        ORDER BY ru.started_at DESC, ru.id DESC
+        LIMIT 20`,
+      [res.locals.userId]
+    );
+    res.json({
+      challenges: rows.map((x) => ({
+        runId: x.run_id,
+        routeId: String(x.route_id),
+        routeName: x.route_name,
+        username: x.username,
+        durationMs: x.duration_ms,
+        startedAt: Math.round(x.started_ms),
+        myBestMs: x.my_best,
+      })),
+    });
+  } catch (e) {
+    console.error("GET /routes/challenges failed:", e);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
 // GET /routes/:id — one route with its ghost points, for racing it.
 // Only if it's yours, public, or made by a friend. Anything else answers 404, the same as a route that
 // doesn't exist, so nobody can tell that a private route is there.
@@ -684,38 +718,5 @@ routesRouter.post("/:id/runs", async (req: Request, res: Response) => {
     res.status(500).json({ error: "Server error." });
   } finally {
     client?.release(failure);
-  }
-});
-
-// GET /routes/challenges — the most recent races other people ran on YOUR routes, newest first.
-routesRouter.get("/challenges", async (req: Request, res: Response) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT ru.id AS run_id, r.id AS route_id, r.name AS route_name, u.username, ru.duration_ms,
-              (extract(epoch FROM ru.started_at) * 1000)::float8 AS started_ms,
-              (SELECT MIN(m.duration_ms) FROM runs m
-                WHERE m.route_id = r.id AND m.user_id = r.creator_id AND NOT m.flagged)::int AS my_best
-         FROM runs ru
-         JOIN routes r ON r.id = ru.route_id
-         JOIN users u ON u.id = ru.user_id
-        WHERE r.creator_id = $1 AND ru.user_id <> $1 AND r.status = 'active' AND NOT ru.flagged
-        ORDER BY ru.started_at DESC, ru.id DESC
-        LIMIT 20`,
-      [res.locals.userId]
-    );
-    res.json({
-      challenges: rows.map((x) => ({
-        runId: x.run_id,
-        routeId: String(x.route_id),
-        routeName: x.route_name,
-        username: x.username,
-        durationMs: x.duration_ms,
-        startedAt: Math.round(x.started_ms),
-        myBestMs: x.my_best,
-      })),
-    });
-  } catch (e) {
-    console.error("GET /routes/challenges failed:", e);
-    res.status(500).json({ error: "Server error." });
   }
 });

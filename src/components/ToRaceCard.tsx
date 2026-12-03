@@ -6,6 +6,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../constants/ghostTheme';
 import { formatKm, formatMinSec, formatTimeLeft } from '../services/format';
+import { distanceUnit } from '../services/units';
 import type { ToRaceChallenge } from '../types/challenge';
 import Avatar from './Avatar';
 import VisibilityPill from './VisibilityPill';
@@ -24,7 +25,7 @@ interface Props {
 
 export default function ToRaceCard({ challenge: c, onPress, onStart, now }: Props) {
   const soon = c.expiresAt != null && c.expiresAt - now < DAY_MS;
-  const detail = [`${formatKm(c.route.distanceMeters)} km`, `beat ${formatMinSec(c.senderMs)}`]
+  const detail = [`${formatKm(c.route.distanceMeters)} ${distanceUnit()}`, `beat ${formatMinSec(c.senderMs)}`]
     .concat(c.expiresAt != null && !soon ? [formatTimeLeft(c.expiresAt, now)] : [])
     .join(' · ');
 

@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, shadow } from '../constants/ghostTheme';
 import { formatKm, formatMinSec } from '../services/format';
+import { distanceUnit } from '../services/units';
 import type { RecentChallenge } from '../services/recentChallenges';
 import Avatar from './Avatar';
 
@@ -65,7 +66,7 @@ export default function RecentChallenges({ items, awayOf, onStart, onBoard }: Pr
                     <Text style={s.statLabel}>Distance</Text>
                     <Text style={s.statValue}>
                       {formatKm(c.distanceMeters)}
-                      <Text style={s.statUnit}> km</Text>
+                      <Text style={s.statUnit}> {distanceUnit()}</Text>
                     </Text>
                   </View>
                   <View style={s.stat}>

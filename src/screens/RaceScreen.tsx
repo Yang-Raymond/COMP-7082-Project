@@ -33,6 +33,7 @@ import { useResumeGate } from '../hooks/useResumeGate';
 import { useRouteRecorder } from '../hooks/useRouteRecorder';
 import { formatDistance } from '../services/distance';
 import { formatClock, formatKm, formatMinSec, formatPace } from '../services/format';
+import { distanceUnit } from '../services/units';
 import { submitRun } from '../services/leaderboard';
 import type { GhostMapHandle } from '../types/map';
 import { SavedRoute } from '../types/route';
@@ -252,7 +253,7 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
 
   // Header text on the right of the GPS pill, "Name · Activity type".
   const routeLabel = `${route.name} · ${route.activity === 'bike' ? 'Bike' : 'Run'}`;
-  const targetLabel = `Target ${formatMinSec(route.durationMs)} · ${formatPace(route.durationMs, route.distanceMeters)} /km`;
+  const targetLabel = `Target ${formatMinSec(route.durationMs)} · ${formatPace(route.durationMs, route.distanceMeters)} /${distanceUnit()}`;
 
   // Stop: ends the race at once and discards the run (nothing is submitted).
   const stop = () => endRun('stopped');
@@ -308,9 +309,9 @@ export default function RaceScreen({ route, rec, onExit, onDone, onRunSaved }: P
           <LiveStats
             timer={formatClock(rec.elapsedMs)}
             stats={[
-              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: 'km' },
-              { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: '/km' },
-              { label: 'To go', value: formatKm(Math.max(0, route.distanceMeters - rec.distanceMeters)), unit: 'km' },
+              { label: 'Distance', value: formatKm(rec.distanceMeters), unit: distanceUnit() },
+              { label: 'Pace', value: formatPace(rec.elapsedMs, rec.distanceMeters), unit: `/${distanceUnit()}` },
+              { label: 'To go', value: formatKm(Math.max(0, route.distanceMeters - rec.distanceMeters)), unit: distanceUnit() },
             ]}
           />
         ) : (

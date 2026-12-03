@@ -11,6 +11,7 @@ import MapCard from '../components/activity/MapCard';
 import GhostMap from '../components/GhostMap';
 import { colors } from '../constants/ghostTheme';
 import { formatKm, formatMinSec, formatPace } from '../services/format';
+import { distanceUnit } from '../services/units';
 import type { LatLng } from '../types/map';
 import type { SavedRoute } from '../types/route';
 
@@ -136,10 +137,10 @@ export default function RaceResultScreen({
             {mineTime} vs {theirsTime}
           </Stat>
           <Stat label="Avg Pace">
-            {minePace} <Unit>/km</Unit> vs {theirsPace} <Unit>/km</Unit>
+            {minePace} <Unit>{`/${distanceUnit()}`}</Unit> vs {theirsPace} <Unit>{`/${distanceUnit()}`}</Unit>
           </Stat>
           <Stat label="Distance">
-            {mineKm} <Unit>km</Unit>
+            {mineKm} <Unit>{distanceUnit()}</Unit>
           </Stat>
           <Stat label="Elev Gained">
             {mineElev} <Unit>m</Unit>
