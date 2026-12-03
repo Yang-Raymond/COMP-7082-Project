@@ -5,7 +5,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -20,14 +19,12 @@ import AuthField from './AuthField';
 import { A } from './authTheme';
 import ForgotPasswordScreen from './ForgotPasswordScreen';
 import GoogleUsernameScreen from './GoogleUsernameScreen';
+import LegalScreen, { type LegalDocument } from './LegalScreen';
 import UsernameBadge from './UsernameBadge';
 import { useUsernameAvailability } from './useUsernameAvailability';
 
 type Mode = 'signin' | 'signup';
 
-// Fill these in; the links do nothing while empty.
-const TERMS_URL = '';
-const PRIVACY_URL = '';
 // The Figma shows "Step 1 of 2" on sign up. Turn off until a second step exists.
 const SHOW_STEP_LABEL = true;
 
@@ -38,10 +35,6 @@ interface Props {
   /** Called once sign-in or sign-up succeeds. */
   onSuccess?: () => void;
 }
-
-const open = (url: string) => {
-  if (url) Linking.openURL(url).catch(() => {});
-};
 
 function strength(pw: string): 0 | 1 | 2 | 3 {
   if (!pw) return 0;
@@ -65,6 +58,7 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
   const [error, setError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
   const [googleToken, setGoogleToken] = useState<string | null>(null);
+  const [legalDocument, setLegalDocument] = useState<LegalDocument | null>(null);
 
   const isSignIn = mode === 'signin';
   const level = strength(password);
@@ -127,6 +121,8 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
   if (googleToken) {
     return <GoogleUsernameScreen idToken={googleToken} onBack={() => setGoogleToken(null)} onSuccess={onSuccess} />;
   }
+
+  if (legalDocument) return <LegalScreen document={legalDocument} onBack={() => setLegalDocument(null)} />;
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -212,8 +208,8 @@ export default function AuthScreen({ initialMode = 'signin', onBack, onSuccess }
         {!isSignIn && (
           <Text style={s.terms}>
             By signing up you agree to the{' '}
-            <Text style={s.termsLink} onPress={() => open(TERMS_URL)}>Terms</Text> and{' '}
-            <Text style={s.termsLink} onPress={() => open(PRIVACY_URL)}>Privacy Policy</Text>.
+            <Text style={s.termsLink} accessibilityRole="link" onPress={() => setLegalDocument('terms')}>Terms</Text> and{' '}
+            <Text style={s.termsLink} accessibilityRole="link" onPress={() => setLegalDocument('privacy')}>Privacy Policy</Text>.
           </Text>
         )}
 
