@@ -13,6 +13,17 @@ const COLLAPSED_VISIBLE = 96;
 const ACCESSORY_GAP = 16;
 const ORDER: Snap[] = ['collapsed', 'half', 'expanded'];
 
+class DragTracker {
+  y = 0;
+  start = 0;
+  track(value: number) {
+    this.y = value;
+  }
+  begin() {
+    this.start = this.y;
+  }
+}
+
 /** Visible sheet height at each snap position for a container of height `H`. */
 function visibleFor(H: number): Record<Snap, number> {
   const expandedH = Math.round(H * 0.88);
@@ -43,6 +54,13 @@ export default function BottomSheet({ title, titleLeft, children, accessory }: B
   const [release, setRelease] = useState(0);
   const [ty] = useState(() => new Animated.Value(0));
 
+  // Records every position change, so the current position is always known
+  const [drag] = useState(() => new DragTracker());
+  useEffect(() => {
+    const listener = ty.addListener(({ value }) => drag.track(value));
+    return () => ty.removeListener(listener);
+  }, [ty, drag]);
+
   const expandedH = Math.round(H * 0.88);
   const visible = visibleFor(H);
 
@@ -56,6 +74,7 @@ export default function BottomSheet({ title, titleLeft, children, accessory }: B
       toValue: expandedH - visibleFor(H)[snap],
       friction: 9,
       tension: 70,
+      overshootClamping: true,
       useNativeDriver: true,
     }).start();
   }, [H, expandedH, snap, release, ty]);
@@ -64,26 +83,25 @@ export default function BottomSheet({ title, titleLeft, children, accessory }: B
   const pan = useMemo(() => {
     const yAt = (s: Snap) => expandedH - visibleFor(H)[s];
     const clampY = (v: number) => Math.min(Math.max(v, yAt('expanded')), yAt('collapsed'));
-    let startY = 0; // translateY when the current drag began
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      // The position is already known from the listener, so the drag starts from it straight away
       onPanResponderGrant: () => {
-        ty.stopAnimation((v) => {
-          startY = v;
-        });
+        ty.stopAnimation();
+        drag.begin();
       },
-      onPanResponderMove: (_, g) => ty.setValue(clampY(startY + g.dy)),
+      onPanResponderMove: (_, g) => ty.setValue(clampY(drag.start + g.dy)),
       onPanResponderRelease: (_, g) => {
 
         // A drag settles on the nearest position, flick speed adjusts the target position in the drag direction.
-        const projected = clampY(startY + g.dy) + g.vy * 150;
+        const projected = clampY(drag.start + g.dy) + g.vy * 150;
         const best = ORDER.reduce((a, b) => (Math.abs(yAt(a) - projected) < Math.abs(yAt(b) - projected) ? a : b));
         setSnap(best);
         setRelease((n) => n + 1);
       },
     });
-  }, [H, expandedH, ty]);
+  }, [H, expandedH, ty, drag]);
 
   // Accessory follows the sheet from collapsed to half. Hides when the sheet expands further and covers it.
   const halfY = y('half');

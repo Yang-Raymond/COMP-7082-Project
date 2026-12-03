@@ -1,7 +1,8 @@
-// Map pin for a route's start point: a teardrop with a round placeholder inside.
+// Map pin for a route's start point: a teardrop with the route creator's avatar inside.
 // Used as the content of a Mapbox MarkerView on the Home screen map (see GhostMap.tsx).
 import { StyleSheet, View } from 'react-native';
 import { colors, shadow } from '../constants/ghostTheme';
+import Avatar from './Avatar';
 
 const BODY_SIZE = 44;
 const INNER_SIZE = 34;
@@ -10,16 +11,22 @@ const TIP_EXTENSTION_LENGTH = 8;
 const HEIGHT = BODY_SIZE + TIP_EXTENSTION_LENGTH;
 const POINTER_HALF_DIAGONAL = (POINTER_SIZE * Math.SQRT2) / 2;
 
+interface Props {
+  /** Route creator's username, shown as the avatar letter. Without it the pin shows a plain circle. */
+  name?: string;
+  /** Creator's photo, drawn over the letter when the app has one. */
+  photo?: string | null;
+}
+
 /**
- * Renders the teardrop with profile picture
+ * Renders the teardrop with the creator's avatar: their photo, or the first letter of their name.
  */
-export default function RoutePin() {
+export default function RoutePin({ name, photo }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.pointer} />
       <View style={styles.body}>
-        {/* Placeholder. Replace with user's profile picture. */}
-        <View style={styles.inner} />
+        {name ? <Avatar name={name} size={INNER_SIZE} photo={photo} /> : <View style={styles.inner} />}
       </View>
     </View>
   );

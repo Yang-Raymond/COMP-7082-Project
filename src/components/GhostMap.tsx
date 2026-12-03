@@ -330,7 +330,7 @@ export default function GhostMap({
             allowOverlap
           >
             <Pressable onPress={() => onPinPress?.(pin.id)} accessibilityLabel="Select route">
-              <RoutePin />
+              <RoutePin name={pin.name} photo={pin.photo} />
             </Pressable>
           </Mapbox.MarkerView>
         ))}

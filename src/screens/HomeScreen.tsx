@@ -23,6 +23,7 @@ import { showNotice } from '../services/dialog';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
 import type { RecentChallenge } from '../services/recentChallenges';
+import { getProfilePhoto } from '../services/profilePhoto';
 import { archiveRoute, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { GhostMapHandle } from '../types/map';
@@ -112,10 +113,38 @@ export default function HomeScreen({ onRace, sharedRoutes, onAddFriends, onRecor
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = useMemo(() => visible.find((r) => r.id === selectedId), [visible, selectedId]);
 
-  // One pin per visible route, placed at its start point.
+  // My own profile photo, for my pins. Tagged with the account it belongs to so a sign-in change never shows the old one.
+  const [myPhoto, setMyPhoto] = useState<{ userId: number; uri: string | null } | null>(null);
+  const myId = user?.id;
+  useEffect(() => {
+    if (myId == null) return;
+    let live = true;
+    getProfilePhoto(myId)
+      .then((uri) => {
+        if (live) setMyPhoto({ userId: myId, uri });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [myId]);
+
+  // One pin per visible route, placed at its start point, showing who made it. Photos only exist on the
+  // owner's phone, so only my own pins can show one. Everyone else gets their initial.
   const pins = useMemo(
-    () => visible.filter((r) => r.points[0]).map((r) => ({ id: r.id, coordinate: r.points[0] })),
-    [visible]
+    () =>
+      visible
+        .filter((r) => r.points[0])
+        .map((r) => {
+          const mine = r.ownerId === user?.id;
+          return {
+            id: r.id,
+            coordinate: r.points[0],
+            name: mine ? user?.username : infoOf(r)?.creator,
+            photo: mine && myPhoto && myPhoto.userId === user?.id ? myPhoto.uri : null,
+          };
+        }),
+    [visible, infoOf, user, myPhoto]
   );
 
   /** Highlights a route and zooms the map to fit it. */
