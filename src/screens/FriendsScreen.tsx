@@ -1,4 +1,5 @@
-// Friends tab: requests, your friends, and a button to add people.
+// Friends tab: requests, your friends with a Race button when a friend has sent you an open challenge,
+// and a button to add people.
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -26,6 +27,7 @@ import {
   setMuted,
 } from '../services/friends';
 import { fetchRoute } from '../services/serverRoutes';
+import type { ToRaceChallenge } from '../types/challenge';
 import type { SavedRoute } from '../types/route';
 import AddFriendsScreen from './AddFriendsScreen';
 
@@ -34,11 +36,19 @@ interface Props {
   onSignIn: () => void;
   /** Starts a race on a route. */
   onRace?: (r: SavedRoute) => void;
-  /** Shared routes loaded by the app shell. Reloaded here after a mute so hidden routes disappear right away. */
+  /** The user's open (To race) challenges, loaded by the app shell. Shown as a Race button on the sender's row. */
+  toRace: ToRaceChallenge[];
+  /** Starts a race on a To race challenge. */
+  onRaceChallenge: (c: ToRaceChallenge) => void;
+  /** Shared routes loaded by the app shell. Only reloaded here after a mute, remove or accept so the lists stay in step. */
   sharedRoutes: SharedRoutes;
 }
 
-export default function FriendsScreen({ onSignIn, onRace, sharedRoutes }: Props) {
+/**
+ * Friends tab. Loads friends, requests and suggestions when signed in, lists the crew with a Race button for
+ * friends who have an open challenge for the user, and switches to the add-friends or friend-profile views.
+ */
+export default function FriendsScreen({ onSignIn, onRace, toRace, onRaceChallenge, sharedRoutes }: Props) {
   const insets = useSafeAreaInsets();
   const { isSignedIn } = useAuthContext();
   const root = useRef<ViewRef>(null);
@@ -91,16 +101,17 @@ export default function FriendsScreen({ onSignIn, onRace, sharedRoutes }: Props)
     return friends.filter((f) => f.name.toLowerCase().includes(q) || f.username.toLowerCase().includes(q));
   }, [friends, query]);
 
-  // The newest route each friend made, which is the challenge to show next to their name
-  const { friendRoutes, infoOf } = sharedRoutes;
+  // The newest open challenge from each sender (keyed by lowercased username), shown next to their name.
+  // Finishing a challenge removes it from toRace, so the row's Race button goes away.
   const nextByFriend = useMemo(() => {
-    const m = new Map<string, SavedRoute>();
-    for (const r of friendRoutes) {
-      const who = infoOf(r)?.creator?.toLowerCase();
-      if (who && !m.has(who)) m.set(who, r);
+    const m = new Map<string, ToRaceChallenge>();
+    for (const c of toRace) {
+      const key = c.sender.toLowerCase();
+      const cur = m.get(key);
+      if (!cur || c.createdAt > cur.createdAt) m.set(key, c);
     }
     return m;
-  }, [friendRoutes, infoOf]);
+  }, [toRace]);
 
   if (!isSignedIn) {
     return (
@@ -222,7 +233,7 @@ export default function FriendsScreen({ onSignIn, onRace, sharedRoutes }: Props)
               open={menu?.friend.id === f.id}
               onMenu={(target) => openMenu(f, target)}
               onOpen={() => setViewingId(f.id)}
-              onRace={onRace}
+              onRaceChallenge={onRaceChallenge}
             />
           ))}
         </View>
@@ -233,20 +244,21 @@ export default function FriendsScreen({ onSignIn, onRace, sharedRoutes }: Props)
   );
 }
 
+/** One crew row: avatar, name, a status line (muted / has a challenge / @handle), a Race button when `next` is set, and the menu button. */
 function FriendRow({
   friend,
   next,
   open,
   onMenu,
   onOpen,
-  onRace,
+  onRaceChallenge,
 }: {
   friend: Friend;
-  next?: SavedRoute;
+  next?: ToRaceChallenge;
   open: boolean;
   onMenu: (target: ViewRef | null) => void;
   onOpen: () => void;
-  onRace?: (r: SavedRoute) => void;
+  onRaceChallenge: (c: ToRaceChallenge) => void;
 }) {
   const kebab = useRef<ViewRef>(null);
   return (
@@ -265,8 +277,8 @@ function FriendRow({
           <Text style={s.sub} numberOfLines={1}>@{friend.username}</Text>
         )}
       </View>
-      {next && onRace && (
-        <Pressable style={({ pressed }) => [s.raceBtn, pressed && { opacity: 0.8 }]} onPress={() => onRace(next)} accessibilityLabel={`Race ${friend.name}`}>
+      {next && (
+        <Pressable style={({ pressed }) => [s.raceBtn, pressed && { opacity: 0.8 }]} onPress={() => onRaceChallenge(next)} accessibilityLabel={`Race ${friend.name}`}>
           <Text style={s.raceText}>Race</Text>
         </Pressable>
       )}
@@ -285,6 +297,7 @@ function FriendRow({
 
 const km = (m: number) => `${(m / 1000).toFixed(2)} km`;
 
+/** A friend's profile: header, mute note, their saved routes (tap one to fetch it and race), and a mute/remove menu. */
 function FriendProfile({
   friend,
   onBack,

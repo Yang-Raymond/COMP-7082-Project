@@ -1,5 +1,5 @@
 // Loads the routes other people shared with the user (public + friends') and who made each one, in one place,
-// so the Explore and Friends screens read the same data. These are plain shared routes, not challenges.
+// so they load once for the Home (Explore) screen. The Friends screen only reloads them after a mute, remove or accept. These are plain shared routes, not challenges.
 // Routes made by a friend the user has muted are left out everywhere.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getFeed, getFriends, type SharedRoute } from '../services/friends';

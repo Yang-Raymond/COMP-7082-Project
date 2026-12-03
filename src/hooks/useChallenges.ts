@@ -1,5 +1,5 @@
 // Loads the signed-in user's challenges (To race, Sent, Finished) from the server, in one place,
-// so the Challenges screen and the tab badge read the same data.
+// so the Challenges screen, the tab badge and the Friends screen read the same data.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getChallenges } from '../services/challenges';
 import type { ChallengeLists } from '../types/challenge';

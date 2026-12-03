@@ -34,6 +34,7 @@ import type { ChallengeDetailTarget, ToRaceChallenge } from '../types/challenge'
 import { SavedRoute } from '../types/route';
 import TabBar, { Tab } from './TabBar';
 
+/** Root component: wraps the shell in the auth and app-wide location providers. */
 export default function AppShell() {
   return (
     <AuthProvider>
@@ -44,6 +45,7 @@ export default function AppShell() {
   );
 }
 
+/** The shell itself: holds tab/race/record state, loads challenges and shared routes, and renders the active screen plus the tab bar. */
 function Shell() {
   const { session, loading, requireAuth, prompt, dismissPrompt } = useAuthContext();
   const [tab, setTab] = useState<Tab>('home');
@@ -92,15 +94,17 @@ function Shell() {
   }, [myId, toRace, expiringSoon]);
   const [draft, setDraft] = useState<RouteDraft | null>(null);
 
+  /** Switches tab: clears any open race/detail view and reloads the data the new tab shows. */
   const changeTab = (t: Tab) => {
     setRaceRoute(null);
     setChallengeTarget(null);
     setReturnTab(null);
     setTab(t);
     if (t === 'home' || t === 'friends') sharedRoutes.reload(); // pick up new routes from friends
-    if (t === 'challenges') challenges.reload(); // pick up new challenges
+    if (t === 'challenges' || t === 'friends') challenges.reload(); // pick up new challenges 
   };
 
+  /** Opens the tab a tapped push notification points to: Friends for a friend request, otherwise Challenges > To race. */
   const openFromPush = (p: PushPayload) => {
     if (p.type === 'friendRequest') {
       changeTab('friends');
@@ -153,6 +157,7 @@ function Shell() {
     );
   }
 
+  /** Opens the sign-in screen (on the You tab) and remembers the current tab to return to afterwards. */
   const goSignIn = () => {
     setReturnTab(activeTab);
     dismissPrompt();
@@ -173,6 +178,7 @@ function Shell() {
   /** Starts a To race challenge: checks location first, then loads the full route and opens the race. */
   const startToRaceChallenge = (c: ToRaceChallenge) => whenLocationReady(() => loadAndRace(c));
 
+  /** Fetches the challenge's full route from the server and opens the race. Shows a notice if loading fails. */
   const loadAndRace = async (c: ToRaceChallenge) => {
     try {
       const fullRoute = await fetchRoute(c.route.id);
@@ -246,6 +252,8 @@ function Shell() {
         onRace={(r) =>
           requireAuth('Sign in to race this challenge.', () => whenLocationReady(() => setRaceRoute(r)))
         }
+        toRace={challenges.toRace}
+        onRaceChallenge={startToRaceChallenge}
         sharedRoutes={sharedRoutes}
       />
     );
