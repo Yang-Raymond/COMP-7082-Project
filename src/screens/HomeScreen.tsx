@@ -1,7 +1,8 @@
 // Explore screen: map with a search bar and filter chips, plus a bottom sheet listing nearby routes.
 // Every listed route gets a pin at its start. Tapping a pin or a card selects the route (draws it and zooms to fit).
 // The selected card expands to show Distance, Time to beat and a Start button; tapping it again collapses it.
-// The list has your own routes (from this phone) plus routes shared with you by the server (public + friends').
+// The list has your own routes (from this phone, plus any you published from another phone) and routes shared
+// with you by the server (public + friends'). The header counts only other people's routes as challenges.
 // Above the cards is a "Challenged you" section showing who recently raced your routes.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -24,7 +25,7 @@ import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
 import type { RecentChallenge } from '../services/recentChallenges';
 import { getProfilePhoto } from '../services/profilePhoto';
-import { archiveRoute, fetchRoute } from '../services/serverRoutes';
+import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { FinishedChallenge } from '../types/challenge';
 import type { GhostMapHandle } from '../types/map';
@@ -33,7 +34,7 @@ import LeaderboardScreen from './LeaderboardScreen';
 import SearchScreen from './SearchScreen';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type Filter = 'all' | 'run' | 'bike' | 'friends';
+type Filter = 'all' | 'run' | 'bike' | 'friends' | 'mine';
 
 const MAX_AVATARS = 3;
 
@@ -73,23 +74,54 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
   const [board, setBoard] = useState<{ id: string; name: string } | null>(null);
   const { position, isLive } = useCurrentPosition();
 
+  const myId = user?.id;
+  // The routes I have published, from the server. Tagged with the account so a sign-in change never shows the old ones.
+  const [published, setPublished] = useState<{ userId: number; routes: SavedRoute[] } | null>(null);
+
   useEffect(() => {
     getRoutes().then(setRoutes);
   }, []);
+
+  useEffect(() => {
+    if (myId == null) return;
+    let live = true;
+    fetchMyRoutes()
+      .then((list) => {
+        if (live) setPublished({ userId: myId, routes: list });
+      })
+      // Offline or the server is down: the phone's routes are still shown
+      .catch((e) => console.warn('[explore] could not load my published routes', e));
+    return () => {
+      live = false;
+    };
+  }, [myId]);
 
   // Local storage is shared by everyone who signs in on this phone, so only show (and allow deleting) the
   // signed-in user's own routes from it. Routes with no ownerId belong to nobody and are hidden.
   const isMine = (r: SavedRoute) => r.ownerId === user?.id;
 
+  // My routes: the ones on this phone, plus any published ones this phone doesn't have (recorded on another phone).
+  // The server's copies are marked as mine so the rest of the screen treats both kinds the same.
+  const myRoutes = useMemo(() => {
+    const local = routes.filter((r) => r.ownerId === myId);
+    const onPhone = new Set(local.map((r) => (r.upload?.state === 'done' ? r.upload.serverId : '')));
+    const extra =
+      published && published.userId === myId
+        ? published.routes.filter((r) => !onPhone.has(r.id.replace(/^server-/, ''))).map((r) => ({ ...r, ownerId: myId }))
+        : [];
+    return [...local, ...extra];
+  }, [routes, published, myId]);
+
   const visible = useMemo(() => {
-    const mine = routes.filter((r) => r.ownerId === user?.id);
     const q = query.trim().toLowerCase();
-    const list = [...mine, ...shared].filter((r) => {
+    const list = [...myRoutes, ...shared].filter((r) => {
       const i = info[r.id.replace(/^server-/, '')];
+      const byActivity = filter !== 'run' && filter !== 'bike' ? true : (r.activity ?? 'run') === filter;
       return (
         (r.name.toLowerCase().includes(q) || (i?.creator ?? '').toLowerCase().includes(q)) &&
-        (filter === 'all' || filter === 'friends' || (r.activity ?? 'run') === filter) &&
-        (filter !== 'friends' || !!i?.byFriend)
+        byActivity &&
+        (filter !== 'friends' || !!i?.byFriend) &&
+        (filter !== 'mine' || r.ownerId === myId)
       );
     });
     // Closest first once we have a live location
@@ -98,7 +130,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
       list.sort((a, b) => d(a) - d(b));
     }
     return list;
-  }, [routes, shared, info, query, filter, user?.id, isLive, position]);
+  }, [myRoutes, shared, info, query, filter, myId, isLive, position]);
 
   // Server route ids of the challenges friends sent me that I have already raced
   const finishedIds = useMemo(
@@ -124,7 +156,6 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
 
   // My own profile photo, for my pins. Tagged with the account it belongs to so a sign-in change never shows the old one.
   const [myPhoto, setMyPhoto] = useState<{ userId: number; uri: string | null } | null>(null);
-  const myId = user?.id;
   useEffect(() => {
     if (myId == null) return;
     let live = true;
@@ -196,6 +227,11 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
     await deleteRoute(r.id);
     if (r.id === selectedId) setSelectedId(null);
     setRoutes(await getRoutes());
+    // Drop it from the server's list too, or a route that isn't on this phone would stay on screen
+    if (up?.state === 'done') {
+      const gone = `server-${up.serverId}`;
+      setPublished((p) => (p ? { ...p, routes: p.routes.filter((x) => x.id !== gone) } : p));
+    }
   };
 
   /** "0.6 km" from a live fix to the start of a route someone raced. */
@@ -212,7 +248,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
   };
 
   // Every route I can see, for the search screen to look through
-  const allRoutes = useMemo(() => [...routes.filter((r) => r.ownerId === user?.id), ...shared], [routes, shared, user?.id]);
+  const allRoutes = useMemo(() => [...myRoutes, ...shared], [myRoutes, shared]);
 
   /** A route was picked in search: close search, expand its card and fit it on the map. */
   const pickRoute = (r: SavedRoute) => {
@@ -232,7 +268,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
     ]);
   };
 
-  const noRoutesAtAll = routes.filter(isMine).length + shared.length === 0;
+  const noRoutesAtAll = myRoutes.length + shared.length === 0;
 
   const searchUI = (
     <>
@@ -252,6 +288,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
         <Chip label="Run" icon="walk" on={filter === 'run'} onPress={() => setFilter(filter === 'run' ? 'all' : 'run')} />
         <Chip label="Ride" icon="bicycle" on={filter === 'bike'} onPress={() => setFilter(filter === 'bike' ? 'all' : 'bike')} />
         <Chip label="Friends" icon="people-outline" on={filter === 'friends'} onPress={() => setFilter(filter === 'friends' ? 'all' : 'friends')} />
+        <Chip label="Mine" icon="person-outline" on={filter === 'mine'} onPress={() => setFilter(filter === 'mine' ? 'all' : 'mine')} />
       </ScrollView>
     </>
   );
@@ -309,9 +346,14 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
     </>
   );
 
-  const sheetTitle = noRoutesAtAll
-    ? 'No ghosts around yet'
-    : `${visible.length} ${visible.length === 1 ? 'challenge' : 'challenges'} nearby`;
+  // My own routes aren't challenges, so the header only counts other people's
+  const challengeCount = visible.filter((r) => !isMine(r)).length;
+  const mineCount = visible.length - challengeCount;
+  let sheetTitle: string;
+  if (noRoutesAtAll) sheetTitle = 'No ghosts around yet';
+  else if (filter === 'mine') sheetTitle = `${mineCount} of your ${mineCount === 1 ? 'route' : 'routes'}`;
+  else if (challengeCount === 0) sheetTitle = 'No challenges nearby';
+  else sheetTitle = `${challengeCount} ${challengeCount === 1 ? 'challenge' : 'challenges'} nearby`;
 
   const map = <GhostMap ref={mapRef} center={position} showUser={isLive} pins={pins} onPinPress={onPinPress} path={selected?.points} onFollowChange={setFollowing} />;
 
