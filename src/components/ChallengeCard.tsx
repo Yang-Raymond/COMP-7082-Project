@@ -28,6 +28,8 @@ interface Props {
   /** Username of whoever made the route. The avatar shows them, not the route. */
   owner?: string;
   away: string | null;
+  /** True when the route's creator actually sent it to me as a challenge. Only then does the title say so. */
+  challenged?: boolean;
   /** True when this is a challenge sent to me that I have already raced. Shows a Finished label. */
   finished?: boolean;
   expanded: boolean;
@@ -38,13 +40,14 @@ interface Props {
   onDelete?: () => void;
 }
 
-export default function ChallengeCard({ route: r, mine, info, owner, away, finished = false, expanded, onPress, onStart, onBoard, onDelete }: Props) {
+export default function ChallengeCard({ route: r, mine, info, owner, away, challenged = false, finished = false, expanded, onPress, onStart, onBoard, onDelete }: Props) {
   const activity = (r.activity ?? 'run') === 'bike' ? 'Bike' : 'Run';
-  const byFriend = !mine && !!info?.byFriend && !!info.creator;
-  const title = byFriend ? `${info!.creator} challenged you` : r.name;
+  // A friend's route that merely shows up here is not a challenge: only one they sent to me is
+  const wasChallenged = !mine && challenged && !!info?.creator;
+  const title = wasChallenged ? `${info!.creator} challenged you` : r.name;
   const sub = [
     activity,
-    mine ? 'Your route' : !byFriend && info?.creator ? `by ${info.creator}` : null,
+    mine ? 'Your route' : !wasChallenged && info?.creator ? `by ${info.creator}` : null,
     away ? `${away} away` : null,
     timeAgo(r.createdAt),
   ]
