@@ -21,6 +21,10 @@ export interface MapGhost {
 export interface MapPin {
   id: string;
   coordinate: LatLng;
+  /** Route creator's username, shown as the pin's avatar letter. */
+  name?: string;
+  /** Creator's photo, when the app has one. */
+  photo?: string | null;
 }
 
 /** Provides methods to control the map programmatically */

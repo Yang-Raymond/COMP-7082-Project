@@ -1,9 +1,11 @@
 // "Name your run" box: a centered card over a dimmed backdrop with a name field and a Save button. Tapping the
 // backdrop dismisses it. An empty name falls back to the current date and time. Used by the record summary screen. It can start prefilled with a remembered name.
-import React, { useState } from 'react';
+import React, { useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput } from 'react-native';
 import { colors } from '../constants/ghostTheme';
 import { formatRouteDateName } from '../services/format';
+
+type InputRef = ComponentRef<typeof TextInput>;
 
 interface Props {
   visible: boolean;
@@ -19,15 +21,23 @@ interface Props {
  * (empty by default) and Save is enabled again every time it opens.
  */
 export default function NameRunModal({ visible, onClose, onSave, initialName }: Props) {
+  // Focused once the box has appeared, so the keyboard doesn't push the card up while it is still fading in
+  const inputRef = useRef<InputRef>(null);
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {visible && <NameForm onClose={onClose} onSave={onSave} initialName={initialName} />}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      onShow={() => inputRef.current?.focus()}
+    >
+      {visible && <NameForm onClose={onClose} onSave={onSave} initialName={initialName} inputRef={inputRef} />}
     </Modal>
   );
 }
 
 /** The card itself. Save is disabled after the first press so a double tap can't save the run twice. */
-function NameForm({ onClose, onSave, initialName }: Omit<Props, 'visible'>) {
+function NameForm({ onClose, onSave, initialName, inputRef }: Omit<Props, 'visible'> & { inputRef: RefObject<InputRef | null> }) {
   const [name, setName] = useState(initialName ?? '');
   const [submitted, setSubmitted] = useState(false);
 
@@ -43,13 +53,13 @@ function NameForm({ onClose, onSave, initialName }: Omit<Props, 'visible'>) {
         <Pressable style={s.card} onPress={() => {}}>
           <Text style={s.title}>Name your run</Text>
           <TextInput
+            ref={inputRef}
             style={s.input}
             placeholder="Enter name"
             placeholderTextColor={colors.muted}
             value={name}
             onChangeText={setName}
             maxLength={100} // the server's limit for route names
-            autoFocus
             returnKeyType="done"
             onSubmitEditing={submit}
           />
