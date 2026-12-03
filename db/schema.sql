@@ -81,6 +81,7 @@ ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE routes ADD COLUMN IF NOT EXISTS visibility VARCHAR(10) NOT NULL DEFAULT 'private'
   CHECK (visibility IN ('public', 'private'));
 CREATE INDEX IF NOT EXISTS idx_routes_visibility ON routes (visibility, activity);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_url TEXT;
 
 -- Friends. One row per pair, whoever sent the request. Declining or removing deletes the row.
 CREATE TABLE IF NOT EXISTS friendships (

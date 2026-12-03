@@ -1,9 +1,13 @@
 // The signed-in user's profile photo. It stays on this phone: the server doesn't store photos yet.
-import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { authedApi } from '../auth/auth';
 import { readJSON, writeJSON } from './storage';
 
+const CLOUD_NAME = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME ?? 'bu1f3e7o';
+const UPLOAD_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET ?? 'ghostracer_avatars';
+const MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', webp: 'image/webp' };
 const key = (userId: number) => `ghost-racer:profile-photo:${userId}`;
 
 // iOS can move the app's folder when the app is reinstalled or rebuilt, so only the file name is
@@ -73,12 +77,37 @@ export async function recoverPickedPhoto(userId: number): Promise<string | null>
   return savePicked(userId, res.assets[0].uri);
 }
 
+/**
+ * Shares a photo saved on this phone with everyone else: uploads the file to Cloudinary, then saves the link
+ * it gets back on our server. Throws an Error with a message that can be shown to the user if either step fails.
+ */
+export async function shareProfilePhoto(uri: string): Promise<void> {
+  try {
+    const ext = /\.(jpe?g|png|heic|webp)$/i.exec(uri)?.[1].toLowerCase() ?? 'jpg';
+    const form = new FormData();
+    // React Native's FormData takes a file as { uri, name, type }; the web typings don't know that shape
+    form.append('file', { uri, name: `avatar.${ext}`, type: MIME[ext] } as unknown as Blob);
+    form.append('upload_preset', UPLOAD_PRESET);
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: 'POST', body: form });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || typeof data?.secure_url !== 'string') {
+      throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
+    }
+    await authedApi('/account/photo', { photoUrl: data.secure_url });
+  } catch (e) {
+    console.warn('Sharing the profile photo failed:', e);
+    throw new Error("Your photo is saved on this phone, but couldn't be shared with other people. Check your connection and choose it again.");
+  }
+}
+
 /** Forgets this user's photo and deletes its file. */
 export async function removeProfilePhoto(userId: number): Promise<void> {
   known.set(userId, null);
   const name = await readJSON<string>(key(userId));
   await writeJSON(key(userId), null);
   if (name) deleteQuietly(new File(folder(), name));
+  //takes the profile picture down from everyone else's view
+  await authedApi('/account/photo', { photoUrl: null }).catch(() => {});
 }
 
 // Copies the picker's file into documents (the picker leaves it in a cache folder the system may empty)

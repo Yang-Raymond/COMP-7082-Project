@@ -20,6 +20,7 @@ import {
   pickProfilePhoto,
   recoverPickedPhoto,
   removeProfilePhoto,
+  shareProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged, uploadPendingRoutes } from '../services/routeSync';
 import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
@@ -103,7 +104,11 @@ export default function YouScreen() {
       .then(show)
       // Android may have closed the app while the photo library was open
       .then(() => recoverPickedPhoto(userId))
-      .then((uri) => uri && show(uri))
+      .then((uri) => {
+        if (!uri) return;
+        show(uri);
+        return shareProfilePhoto(uri);
+      })
       .catch(() => {});
     return () => {
       live = false;
@@ -205,7 +210,11 @@ export default function YouScreen() {
     const id = user.id;
     try {
       const uri = await pickProfilePhoto(id);
-      if (uri) setPhoto({ userId: id, uri });
+      if (uri) {
+        // Show it straight away, then share it. If sharing fails the photo still shows on this phone.
+        setPhoto({ userId: id, uri });
+        await shareProfilePhoto(uri);
+      }
     } catch (e) {
       showNotice('Profile photo', e instanceof Error ? e.message : "Couldn't save your photo. Try again.");
     }

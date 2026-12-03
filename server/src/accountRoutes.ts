@@ -1,4 +1,4 @@
-// Account endpoints for the signed-in user: change username, delete the account, and manage notifications
+// Account endpoints for the signed-in user: change username, set the profile photo, delete the account, and manage notifications
 import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { Expo } from "expo-server-sdk";
@@ -53,6 +53,24 @@ accountRouter.post(
       if (e?.code === "23505") return res.status(409).json({ error: "That username is already taken." });
       throw e;
     }
+  })
+);
+
+// Profile photos live in our Cloudinary account. Only links into it are accepted, so nobody can point
+// their photo at some other website. The cloud name is public (it is part of every image link).
+const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME ?? "bu1f3e7o";
+const PHOTO_URL_RE = new RegExp(`^https://res\\.cloudinary\\.com/${CLOUD_NAME}/image/upload/[\\w./-]+$`);
+
+// Save my profile photo link, or remove it with { photoUrl: null }. Answers { photoUrl }.
+accountRouter.post(
+  "/photo",
+  h(async (req, res) => {
+    const photoUrl = req.body?.photoUrl ?? null;
+    if (photoUrl !== null && (typeof photoUrl !== "string" || photoUrl.length > 300 || !PHOTO_URL_RE.test(photoUrl))) {
+      return res.status(400).json({ error: "That isn't a photo link this app can use." });
+    }
+    await pool.query("UPDATE users SET photo_url = $1 WHERE id = $2", [photoUrl, uid(req)]);
+    res.json({ photoUrl });
   })
 );
 

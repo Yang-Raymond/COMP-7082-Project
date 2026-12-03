@@ -19,14 +19,14 @@ import GhostMap from '../components/GhostMap';
 import LocationButton from '../components/LocationButton';
 import RecentChallenges from '../components/RecentChallenges';
 import { colors, shadow } from '../constants/ghostTheme';
-import type { SharedRoutes } from '../hooks/useSharedRoutes';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useRecentChallenges } from '../hooks/useRecentChallenges';
+import type { SharedRoutes } from '../hooks/useSharedRoutes';
 import { showNotice } from '../services/dialog';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
-import type { RecentChallenge } from '../services/recentChallenges';
 import { getProfilePhoto } from '../services/profilePhoto';
+import type { RecentChallenge } from '../services/recentChallenges';
 import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { FinishedChallenge } from '../types/challenge';
@@ -186,7 +186,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, o
             id: r.id,
             coordinate: r.points[0],
             name: mine ? user?.username : infoOf(r)?.creator,
-            photo: mine && myPhoto && myPhoto.userId === user?.id ? myPhoto.uri : null,
+            photo: mine ? (myPhoto && myPhoto.userId === user?.id ? myPhoto.uri : null) : undefined,
           };
         }),
     [visible, infoOf, user, myPhoto]

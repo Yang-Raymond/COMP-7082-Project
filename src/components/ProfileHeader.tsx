@@ -19,7 +19,7 @@ export default function ProfileHeader({ name, username, stats, photo, onAddPhoto
   return (
     <View>
       <View style={s.row}>
-        <Avatar name={name} size={104} photo={photo} onAdd={onAddPhoto} />
+        <Avatar name={name} size={104} photo={photo} onAdd={onAddPhoto} username={username} />
         <View style={s.info}>
           <Text style={s.name} numberOfLines={1}>{name}</Text>
           <Text style={s.handle} numberOfLines={1}>@{username}</Text>
