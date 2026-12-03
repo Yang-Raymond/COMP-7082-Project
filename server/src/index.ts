@@ -12,6 +12,7 @@ import { accountRouter } from "./accountRoutes";
 import { challengesRouter } from "./challenges";
 import { pool } from "./db";
 import { friendsRouter } from "./friends";
+import { USERNAME_RE } from "./handlers";
 import { GoogleAuthError, resolveGoogleUser, verifyGoogleIdToken } from "./googleAuth";
 import { clearLoginFailures, loginRateLimit, passwordResetRequestRateLimit, recordLoginFailure } from "./rateLimits";
 import { routesRouter } from "./routes";
@@ -48,9 +49,6 @@ type UserRow = {
 
 const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, email: u.email, points: u.points });
 const makeToken = (u: UserRow) => jwt.sign({ sub: u.id }, JWT_SECRET, { expiresIn: "30d" });
-
-// Usernames: 3-20 characters, letters, numbers, _ or . (same rule as /account/username and the app's sign-up screen)
-const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/;
 
 // At most 30 username checks per minute per IP (in memory, resets when the server restarts)
 const nameChecks = new Map<string, { n: number; resetAt: number }>();

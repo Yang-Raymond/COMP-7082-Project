@@ -23,7 +23,7 @@ import {
   shareProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged, uploadPendingRoutes } from '../services/routeSync';
-import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
+import { fetchMyRoutes, serverIdOf, setRouteVisibility } from '../services/serverRoutes';
 import { clearLastLocation, deleteRoutesForUser, getRoutes, updateRoute } from '../services/storage';
 import { distanceUnit } from '../services/units';
 import { makeUuid } from '../services/uuid';
@@ -67,7 +67,7 @@ export default function YouScreen() {
       // The phone's copy wins, so pins keep working. The server adds published routes this phone doesn't have.
       const show = () => {
         if (!live) return;
-        const extra = fromServer.filter((r) => !onPhone.has(r.id.replace(/^server-/, '')));
+        const extra = fromServer.filter((r) => !onPhone.has(serverIdOf(r.id)));
         setRoutes([...local, ...extra].sort((a, b) => b.createdAt - a.createdAt));
       };
       show();

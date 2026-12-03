@@ -1,29 +1,16 @@
 // Account endpoints for the signed-in user: change username, set the profile photo, delete the account, and manage notifications
-import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { Expo } from "expo-server-sdk";
 import { pool } from "./db";
+import { USERNAME_RE, h, uid } from "./handlers";
 import { requireUser } from "./requireUser";
 
 export const accountRouter = Router();
 
 // Same login check as friendsRouter: requireUser puts the signed-in user's id in res.locals.userId
 accountRouter.use(requireUser);
-const uid = (req: Request) => (req.res as Response).locals.userId as number;
-
-const h =
-  (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
-  async (req, res) => {
-    try {
-      await fn(req, res);
-    } catch (e) {
-      console.error(`${req.method} ${req.originalUrl} failed:`, e);
-      res.status(500).json({ error: "Server error." });
-    }
-  };
 
 // Change these to match whatever /auth/signup allows
-const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/;
 
 // Change my username. Answers { user } in the same shape as /auth/me.
 accountRouter.post(

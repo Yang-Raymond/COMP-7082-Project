@@ -5,7 +5,6 @@ import React, { useRef, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Platform,
   Pressable,
   ScrollView,
   ScrollViewInstance,
@@ -17,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen } from '../auth';
 import GhostMap from '../components/GhostMap';
 import { DEMO_ROUTE } from '../constants/demoRoute';
-import { colors } from '../constants/ghostTheme';
+import { colors, MONO } from '../constants/ghostTheme';
 import type { MapGhost } from '../types/map';
 
 // Palette taken from the Figma frames. Move into ghostTheme if you want them app-wide.
@@ -26,7 +25,6 @@ const MINT = '#19FFD6';
 const INK = '#1A0A10';
 const BODY = '#5E5866';
 const SEGMENT_OFF = '#D5D6E6';
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
 const PAGES = [
   {

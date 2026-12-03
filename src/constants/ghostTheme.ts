@@ -2,6 +2,11 @@
 // Palette: https://coolors.co/d4dcff-7d83ff-007fff-1affd5-590925
 // All screens/components must read colours from here instead of hardcoding hex values.
 
+import { Platform } from 'react-native';
+
+/** The fixed-width font for times and numbers, so digits don't shift as they change. */
+export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+
 export const colors = {
   primary: '#590925',
   primaryDark: '#3d0619',

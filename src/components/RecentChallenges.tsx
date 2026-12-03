@@ -2,25 +2,14 @@
 // The newest card starts open; tapping a card opens or closes it. Same look as ChallengeCard.
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, shadow } from '../constants/ghostTheme';
-import { formatKm, formatMinSec } from '../services/format';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, MONO, shadow } from '../constants/ghostTheme';
+import { formatKm, formatMinSec, timeAgo } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { RecentChallenge } from '../services/recentChallenges';
 import Avatar from './Avatar';
 
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 const MAX = 3;
-
-/** "2h ago", "5m ago", "3d ago" */
-function timeAgo(ms: number) {
-  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.round(h / 24)}d ago`;
-}
 
 interface Props {
   items: RecentChallenge[];

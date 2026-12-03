@@ -5,7 +5,7 @@ import { colors } from '../constants/ghostTheme';
 
 const FILLS = [colors.primary, colors.accent, colors.blue, colors.ahead];
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
-const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/; // the same rule the server uses
+const USERNAME_RE = /^[A-Za-z0-9_.]{3,20}$/; // the same rule as USERNAME_RE in server/src/handlers.ts
 // Labels the app draws avatars for that aren't anyone's username
 const NOT_PEOPLE = new Set(['you', 'ghost']);
 

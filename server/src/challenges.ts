@@ -5,10 +5,11 @@
 // GET /challenges  returns the toRace, sent and finished challenges.
 // A recipient's part is settled by POST /routes/:id/runs (routes.ts), which fills challenge_recipients when they
 // finish a race on the route before the deadline. Terminated races are not counted.
-import type { Request, RequestHandler, Response } from "express";
+import type { Request, Response } from "express";
 import { Router } from "express";
 import type { PoolClient } from "pg";
 import { pool } from "./db";
+import { h, uid } from "./handlers";
 import { notifyUsers, usernameOf } from "./push";
 import { requireUser } from "./requireUser";
 import { CAN_SEE } from "./routes";
@@ -16,18 +17,6 @@ import { CAN_SEE } from "./routes";
 export const challengesRouter = Router();
 
 challengesRouter.use(requireUser);
-const uid = (req: Request) => (req.res as Response).locals.userId as number;
-
-const h =
-  (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
-  async (req, res) => {
-    try {
-      await fn(req, res);
-    } catch (e) {
-      console.error(`${req.method} ${req.originalUrl} failed:`, e);
-      res.status(500).json({ error: "Server error." });
-    }
-  };
 
 const MAX_RECIPIENTS = 50;
 const MAX_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;

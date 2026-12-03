@@ -1,9 +1,7 @@
 // Big monospace timer with a row of three labelled stats under it (small muted label over a bold value and
 // unit), shared by the race and record screens.
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/ghostTheme';
-
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+import { StyleSheet, Text, View } from 'react-native';
+import { colors, MONO } from '../../constants/ghostTheme';
 
 export interface LiveStat {
   label: string;

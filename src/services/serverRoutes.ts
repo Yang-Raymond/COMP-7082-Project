@@ -25,9 +25,17 @@ interface ServerRoute {
   ghostName?: string;
 }
 
+const SERVER_PREFIX = 'server-';
+
+/** The app's id for a route that came from the server, so it can't clash with an id made on this phone. */
+export const appIdFor = (serverId: string) => `${SERVER_PREFIX}${serverId}`;
+
+/** The server's id for a route, given the app's id for it. An id without the prefix comes back unchanged. */
+export const serverIdOf = (appId: string) => (appId.startsWith(SERVER_PREFIX) ? appId.slice(SERVER_PREFIX.length) : appId);
+
 /** Converts a route as the server sends it into the app's SavedRoute. */
 const toSavedRoute = (r: ServerRoute): SavedRoute => ({
-  id: `server-${r.id}`,
+  id: appIdFor(r.id),
   name: r.name,
   createdAt: r.createdAt,
   points: r.points,

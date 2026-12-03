@@ -3,7 +3,7 @@
 // Routes made by a friend the user has muted are left out everywhere.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getFeed, getFriends, type SharedRoute } from '../services/friends';
-import { fetchSharedRoutes } from '../services/serverRoutes';
+import { fetchSharedRoutes, serverIdOf } from '../services/serverRoutes';
 import type { SavedRoute } from '../types/route';
 
 /** Who made a shared route, and whether they're the user's friend. */
@@ -53,20 +53,20 @@ export function useSharedRoutes(userId?: number) {
     reload();
   }, [reload]);
 
-  const infoOf = useCallback((r: SavedRoute) => info[r.id.replace(/^server-/, '')], [info]);
+  const infoOf = useCallback((r: SavedRoute) => info[serverIdOf(r.id)], [info]);
 
   // Shared routes without muted users
   const shared = useMemo(
     () =>
       allShared.filter((r) => {
-        const who = info[r.id.replace(/^server-/, '')]?.creator?.toLowerCase();
+        const who = info[serverIdOf(r.id)]?.creator?.toLowerCase();
         return !who || !mutedNames.has(who);
       }),
     [allShared, info, mutedNames]
   );
 
   const friendRoutes = useMemo(
-    () => shared.filter((r) => info[r.id.replace(/^server-/, '')]?.byFriend).sort((a, b) => b.createdAt - a.createdAt),
+    () => shared.filter((r) => info[serverIdOf(r.id)]?.byFriend).sort((a, b) => b.createdAt - a.createdAt),
     [shared, info]
   );
 

@@ -22,12 +22,12 @@ import { colors, shadow } from '../constants/ghostTheme';
 import { useCurrentPosition } from '../hooks/useCurrentPosition';
 import { useRecentChallenges } from '../hooks/useRecentChallenges';
 import type { SharedRoutes } from '../hooks/useSharedRoutes';
-import { showNotice } from '../services/dialog';
+import { confirmAction, showNotice } from '../services/dialog';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { cleanError } from '../services/friends';
 import { getProfilePhoto } from '../services/profilePhoto';
 import type { RecentChallenge } from '../services/recentChallenges';
-import { archiveRoute, fetchMyRoutes, fetchRoute } from '../services/serverRoutes';
+import { appIdFor, archiveRoute, fetchMyRoutes, fetchRoute, serverIdOf } from '../services/serverRoutes';
 import { deleteRoute, getRoutes } from '../services/storage';
 import type { FinishedChallenge, ToRaceChallenge } from '../types/challenge';
 import type { GhostMapHandle, LatLng } from '../types/map';
@@ -114,7 +114,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
     const onPhone = new Set(local.map((r) => (r.upload?.state === 'done' ? r.upload.serverId : '')));
     const extra =
       published && published.userId === myId
-        ? published.routes.filter((r) => !onPhone.has(r.id.replace(/^server-/, ''))).map((r) => ({ ...r, ownerId: myId }))
+        ? published.routes.filter((r) => !onPhone.has(serverIdOf(r.id))).map((r) => ({ ...r, ownerId: myId }))
         : [];
     return [...local, ...extra];
   }, [routes, published, myId]);
@@ -122,7 +122,7 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = [...myRoutes, ...shared].filter((r) => {
-      const i = info[r.id.replace(/^server-/, '')];
+      const i = info[serverIdOf(r.id)];
       return (
         (r.name.toLowerCase().includes(q) || (i?.creator ?? '').toLowerCase().includes(q)) &&
         (activity === null || (r.activity ?? 'run') === activity) &&
@@ -244,10 +244,21 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
     setRoutes(await getRoutes());
     // Drop it from the server's list too, or a route that isn't on this phone would stay on screen
     if (up?.state === 'done') {
-      const gone = `server-${up.serverId}`;
+      const gone = appIdFor(up.serverId);
       setPublished((p) => (p ? { ...p, routes: p.routes.filter((x) => x.id !== gone) } : p));
     }
   };
+
+  /** Asks first: deleting can't be undone, and an uploaded route also disappears for everyone else. */
+  const confirmRemove = (r: SavedRoute) =>
+    confirmAction(
+      `Delete ${r.name}?`,
+      r.upload?.state === 'done'
+        ? "It will be removed from this phone and for everyone who can see it. This can't be undone."
+        : "It will be removed from this phone. This can't be undone.",
+      'Delete',
+      () => void remove(r),
+    );
 
   /** "0.6 km" from a live fix to the start of a route someone raced. */
   const awayOfChallenge = (c: RecentChallenge) =>
@@ -358,13 +369,13 @@ export default function HomeScreen({ onRace, sharedRoutes, finishedChallenges, t
               info={infoOf(r)}
               owner={mine ? user?.username : infoOf(r)?.creator}
               away={away}
-              challenged={!mine && challengedIds.has(r.id.replace(/^server-/, ''))}
-              finished={!mine && finishedIds.has(r.id.replace(/^server-/, ''))}
+              challenged={!mine && challengedIds.has(serverIdOf(r.id))}
+              finished={!mine && finishedIds.has(serverIdOf(r.id))}
               expanded={r.id === selectedId}
               onPress={() => onCardPress(r)}
               onStart={() => onRace(r)}
               onBoard={() => openBoard(r)}
-              onDelete={mine ? () => remove(r) : undefined}
+              onDelete={mine ? () => confirmRemove(r) : undefined}
             />
           );
         })

@@ -3,9 +3,9 @@
 // addresses and landmarks from Mapbox. Recent searches stay under the results.
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, shadow } from '../constants/ghostTheme';
+import { colors, MONO, shadow } from '../constants/ghostTheme';
 import type { Info } from '../hooks/useSharedRoutes';
 import { formatDistance, haversineDistance } from '../services/distance';
 import { formatKm, formatMinSec } from '../services/format';
@@ -14,7 +14,6 @@ import { distanceUnit, metersPerUnit } from '../services/units';
 import type { LatLng } from '../types/map';
 import type { SavedRoute } from '../types/route';
 
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
 // Choices are in whatever unit is set (km or mi), so "3" means 3 km or 3 miles
@@ -254,7 +253,6 @@ export default function SearchScreen({
     </View>
   );
 }
-
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },

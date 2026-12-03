@@ -1,8 +1,9 @@
 // Friends: list friends, incoming requests and suggestions, send/accept/decline friend requests, remove or mute a
 // friend, and read friends' routes and the feed. Sending a request also pushes a notification to the addressee (see push.ts).
-import type { Request, RequestHandler, Response } from "express";
+import type { Request } from "express";
 import { Router } from "express";
 import { pool } from "./db";
+import { h, uid } from "./handlers";
 import { notifyUsers, usernameOf } from "./push";
 import { requireUser } from "./requireUser";
 
@@ -10,19 +11,6 @@ export const friendsRouter = Router();
 
 // Same login check as routesRouter: requireUser puts the signed-in user's id in res.locals.userId
 friendsRouter.use(requireUser);
-const uid = (req: Request) => (req.res as Response).locals.userId as number;
-
-// Catches errors from async handlers and answers in JSON
-const h =
-  (fn: (req: Request, res: Response) => Promise<unknown>): RequestHandler =>
-  async (req, res) => {
-    try {
-      await fn(req, res);
-    } catch (e) {
-      console.error(`${req.method} ${req.originalUrl} failed:`, e);
-      res.status(500).json({ error: "Server error." });
-    }
-  };
 
 // Friendship ids are integers; reject anything else before it reaches Postgres
 const idParam = (req: Request) => {
