@@ -1,6 +1,6 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen, signOut, useAuthContext } from '../auth';
 import EditProfileModal from '../components/EditProfileModal';
@@ -21,10 +21,11 @@ import {
   recoverPickedPhoto,
   removeProfilePhoto,
 } from '../services/profilePhoto';
-import { onUploadsChanged } from '../services/routeSync';
+import { onUploadsChanged, uploadPendingRoutes } from '../services/routeSync';
 import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
 import { clearLastLocation, deleteRoutesForUser, getRoutes, updateRoute } from '../services/storage';
 import { distanceUnit } from '../services/units';
+import { makeUuid } from '../services/uuid';
 import { RouteVisibility, SavedRoute } from '../types/route';
 import SettingsScreen from './SettingsScreen';
 
@@ -138,6 +139,19 @@ export default function YouScreen() {
     } finally {
       setChangingId(null);
     }
+  };
+
+  /**
+   * Publishes a route that was saved on this phone only. It is marked the same way "Save & Challenge" marks a new
+   * route, so the normal uploader sends it and retries if the phone is offline. It starts private (me and my friends).
+   */
+  const publish = async (r: SavedRoute) => {
+    if (r.upload) return;
+    const patch = { clientId: makeUuid(), visibility: 'private' as const, upload: { state: 'pending' as const } };
+    await updateRoute(r.id, patch);
+    setRoutes((list) => list.map((x) => (x.id === r.id ? { ...x, ...patch } : x)));
+    // The list re-reads itself when the upload pass ends (see onUploadsChanged above)
+    uploadPendingRoutes().catch(() => {});
   };
 
   const shareProfile = async () => {
@@ -263,15 +277,21 @@ export default function YouScreen() {
           <Text style={s.date}>{formatDateTime(r.createdAt)}{uploadLabel(r)}</Text>
           {r.upload?.state === 'done' && (
             <View style={s.visRow}>
-              <VisibilityPill visibility={r.visibility ?? 'private'} />
-              <Text style={s.visLabel}>Public</Text>
-              <Switch
-                value={r.visibility === 'public'}
-                onValueChange={(on) => changeVisibility(r, on ? 'public' : 'private')}
+              <Text style={s.visLabel}>Visibility</Text>
+              <VisibilityChoice
+                value={r.visibility ?? 'private'}
                 disabled={changingId !== null}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                accessibilityLabel={`Make ${r.name} public`}
+                onChange={(v) => changeVisibility(r, v)}
               />
+            </View>
+          )}
+          {!r.upload && (
+            <View style={s.visRow}>
+              <VisibilityPill local />
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => publish(r)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Publish ${r.name}`}>
+                <Text style={s.link}>Publish</Text>
+              </Pressable>
             </View>
           )}
           <Stats route={r} />
@@ -426,6 +446,44 @@ function PinnedCard({ route, onUnpin }: { route: SavedRoute; onUnpin: () => void
   );
 }
 
+const VISIBILITY_CHOICES = [
+  { value: 'private', label: 'Private', icon: 'lock-closed-outline' },
+  { value: 'public', label: 'Public', icon: 'globe-outline' },
+] as const;
+
+/** Two side-by-side options for who can see an uploaded route. The current one is filled in. */
+function VisibilityChoice({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: RouteVisibility;
+  disabled: boolean;
+  onChange: (v: RouteVisibility) => void;
+}) {
+  return (
+    <View style={[s.choice, disabled && { opacity: 0.5 }]} accessibilityRole="radiogroup">
+      {VISIBILITY_CHOICES.map((c) => {
+        const on = c.value === value;
+        return (
+          <Pressable
+            key={c.value}
+            style={[s.choiceItem, on && s.choiceItemOn]}
+            onPress={() => !on && onChange(c.value)}
+            disabled={disabled}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled }}
+            accessibilityLabel={c.value === 'public' ? 'Everyone can see it' : 'Only you and your friends can see it'}
+          >
+            <Ionicons name={c.icon} size={13} color={on ? colors.onPrimary : colors.text} />
+            <Text style={[s.choiceText, on && { color: colors.onPrimary }]}>{c.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** " · Uploaded" and so on for "Save & Challenge" routes; nothing for routes kept on the phone. */
 function uploadLabel(route: SavedRoute): string {
   switch (route.upload?.state) {
@@ -518,7 +576,11 @@ const s = StyleSheet.create({
   // Activities
   activity: { paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   visRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  visLabel: { flex: 1, textAlign: 'right', fontSize: 12, fontWeight: '600', color: colors.muted },
+  visLabel: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.muted },
+  choice: { flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: colors.track },
+  choiceItem: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  choiceItemOn: { backgroundColor: colors.primary },
+  choiceText: { fontSize: 12, fontWeight: '700', color: colors.text },
   actName: { fontSize: 22, fontWeight: '800', color: colors.primary },
   date: { fontSize: 11, color: colors.muted },
   stats: { flexDirection: 'row', marginTop: 10 },

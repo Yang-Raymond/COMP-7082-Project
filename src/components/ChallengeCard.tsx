@@ -58,7 +58,7 @@ export default function ChallengeCard({ route: r, mine, info, owner, away, finis
         <View style={{ flex: 1 }}>
           <View style={s.titleRow}>
             <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
-            <VisibilityPill visibility={r.visibility} />
+            <VisibilityPill visibility={r.visibility} local={mine && !r.upload} />
           </View>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>
         </View>
