@@ -49,6 +49,31 @@ Ghost Racer is a mobile-first Expo app for recording a route, saving it locally,
    - Press `i` for iOS
    - Or scan the QR code with Expo Go on a device
 
+## Tests
+
+- GitHub Actions runs tests on every push and pull request using its own temporary test database.
+- Requirements: Node.js 24, npm, and Docker Desktop.
+- To run locally, open Docker Desktop and run these commands from the repository root:
+
+```bash
+npm ci
+npm ci --prefix server
+docker compose up -d --build --wait db
+docker compose exec -T db createdb -U ghostracer ghostracer_test # once per local database
+```
+
+Set this line in the existing `server/.env` file. Tests use it for their local test database; leave `DATABASE_URL` unchanged for normal app/server use:
+
+```env
+TEST_DATABASE_URL=postgres://ghostracer:ghostracer@127.0.0.1:5433/ghostracer_test
+```
+
+Run the tests with:
+
+```bash
+npm test
+```
+
 ## Current project structure
 
 ```text
