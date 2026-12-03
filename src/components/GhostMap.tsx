@@ -1,5 +1,5 @@
 // Native (iOS/Android) map built on the Mapbox Maps SDK via @rnmapbox/maps.
-// Draws the route path (optionally with start/end markers), the route being raced, tappable route pins, the user's location dot and the ghost markers (one avatar per ghost),
+// Draws the route path (optionally with start/end markers), the route being raced, tappable route pins, a searched place pin, the user's location dot and the ghost markers (one avatar per ghost),
 // and either follows the user or fits the camera to the whole route.
 // Follow lock: while locked the camera tracks `center` on every GPS update (like Google Maps). `ref.recenter()` locks,
 // `ref.fitTo()` or a pan gesture unlocks, and pinch-zoom/rotate keep the lock (anchored on the centered user).
@@ -11,6 +11,7 @@ import Mapbox from '@rnmapbox/maps';
 import type { Feature, LineString } from 'geojson';
 import { colors } from '../constants/ghostTheme';
 import { haversineDistance } from '../services/distance';
+import PlacePin from './PlacePin';
 import RoutePin from './RoutePin';
 import GhostMarker from './GhostMarker';
 import type { GhostMapProps, LatLng } from '../types/map';
@@ -56,6 +57,7 @@ function pathExtent(path: LatLng[]) {
  * interactive maps not opened fitted to a route, is set by `ref.recenter()`, and is removed by `ref.fitTo()` or by
  * panning the map (pinch-zoom and rotate keep it). `onFollowChange` reports the lock state. Each entry in `pins` is drawn as a tappable teardrop whose
  * tip sits on its coordinate. Tapping a pin calls `onPinPress` with the pin's id.
+ * `placePin` (a searched place) is drawn as a non-pressable location pin, anchored at its bottom-centre on the coordinate. It is rendered after the route pins, but Mapbox stacks markers in the order they are added, so route pins added later may draw over it.
  * `ghostPath` (the route being raced) is drawn as a wide accent line beneath `path`, and
  * each entry in `ghosts` as a GhostMarker (the runner's avatar, ringed when highlighted). With `showEndpoints` and a path of at least two points, a hollow ring marks the
  * start and a filled dot the end. When `initialBounds` has at least two points the camera
@@ -73,6 +75,7 @@ export default function GhostMap({
   pathColor = colors.blue,
   interactive = true,
   pins,
+  placePin,
   onPinPress,
   onFollowChange,
   ref,
@@ -334,6 +337,12 @@ export default function GhostMap({
             </Pressable>
           </Mapbox.MarkerView>
         ))}
+
+        {placePin && (
+          <Mapbox.MarkerView coordinate={[placePin.lng, placePin.lat]} anchor={{ x: 0.5, y: 1 }} allowOverlap>
+            <PlacePin />
+          </Mapbox.MarkerView>
+        )}
 
         {showUser && center && (
           <Mapbox.MarkerView coordinate={[center.lng, center.lat]} anchor={{ x: 0.5, y: 0.5 }} allowOverlap>
