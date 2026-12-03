@@ -2,7 +2,7 @@
 // A challenge is a route its creator has sent to friends, so every `id` here is the route's server id.
 // All times are in milliseconds: durations (senderMs, timeMs, ...) and epoch timestamps (createdAt, expiresAt, finishedAt).
 // Also defines ChallengeDetailTarget: which challenge (and from which tab) the detail screen is showing.
-import type { ActivityType } from './route';
+import type { ActivityType, RouteVisibility } from './route';
 
 /** The route a challenge is made of, summarised for the lists. `id` is the server route id (what fetchRoute takes). */
 export interface ChallengeRoute {
@@ -10,6 +10,8 @@ export interface ChallengeRoute {
   name: string;
   distanceMeters: number;
   activity: ActivityType;
+  /** Who can see the route. Missing if the server is older than this field. */
+  visibility?: RouteVisibility;
 }
 
 /** A route a friend sent me as a challenge that I haven't raced yet and hasn't expired. */

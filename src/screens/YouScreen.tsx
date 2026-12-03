@@ -1,16 +1,17 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthScreen, signOut, useAuthContext } from '../auth';
 import EditProfileModal from '../components/EditProfileModal';
 import ProfileHeader from '../components/ProfileHeader';
 import RouteSketch from '../components/RouteSketch';
+import VisibilityPill from '../components/VisibilityPill';
 import { colors } from '../constants/ghostTheme';
 import { changeUsername, deleteAccount } from '../services/account';
 import { confirmAction, showNotice } from '../services/dialog';
 import { formatDateTime, formatKm, formatMinSec } from '../services/format';
-import { getFriends } from '../services/friends';
+import { cleanError, getFriends } from '../services/friends';
 import { getPinnedIds, savePinnedIds } from '../services/pins';
 import { getProfileDetails, ProfileDetails, removeProfileDetails, saveProfileDetails } from '../services/profileDetails';
 import {
@@ -21,10 +22,10 @@ import {
   removeProfilePhoto,
 } from '../services/profilePhoto';
 import { onUploadsChanged } from '../services/routeSync';
-import { fetchMyRoutes } from '../services/serverRoutes';
-import { clearLastLocation, deleteRoutesForUser, getRoutes } from '../services/storage';
+import { fetchMyRoutes, setRouteVisibility } from '../services/serverRoutes';
+import { clearLastLocation, deleteRoutesForUser, getRoutes, updateRoute } from '../services/storage';
 import { distanceUnit } from '../services/units';
-import { SavedRoute } from '../types/route';
+import { RouteVisibility, SavedRoute } from '../types/route';
 import SettingsScreen from './SettingsScreen';
 
 type Section = 'pinned' | 'activities';
@@ -48,6 +49,8 @@ export default function YouScreen() {
   const [photo, setPhoto] = useState<{ userId: number; uri: string | null } | null>(() =>
     user ? { userId: user.id, uri: peekProfilePhoto(user.id) } : null
   );
+  // The route whose visibility is being changed on the server, so its switch can't be flipped twice
+  const [changingId, setChangingId] = useState<string | null>(null);
   const choosingPhoto = useRef(false);
   const userId = user?.id;
 
@@ -120,6 +123,21 @@ export default function YouScreen() {
   const updatePins = (ids: string[]) => {
     setPinned(ids);
     savePinnedIds(ids);
+  };
+
+  /** Switches one of my uploaded routes between public and private: the server first, then the copy on this phone. */
+  const changeVisibility = async (r: SavedRoute, visibility: RouteVisibility) => {
+    if (r.upload?.state !== 'done' || changingId) return;
+    setChangingId(r.id);
+    try {
+      await setRouteVisibility(r.upload.serverId, visibility);
+      await updateRoute(r.id, { visibility });
+      setRoutes((list) => list.map((x) => (x.id === r.id ? { ...x, visibility } : x)));
+    } catch (e) {
+      showNotice('Route visibility', cleanError(e, "Couldn't change it. Try again."));
+    } finally {
+      setChangingId(null);
+    }
   };
 
   const shareProfile = async () => {
@@ -243,6 +261,19 @@ export default function YouScreen() {
         <View key={r.id} style={s.activity}>
           <Text style={s.actName} numberOfLines={1}>{r.name}</Text>
           <Text style={s.date}>{formatDateTime(r.createdAt)}{uploadLabel(r)}</Text>
+          {r.upload?.state === 'done' && (
+            <View style={s.visRow}>
+              <VisibilityPill visibility={r.visibility ?? 'private'} />
+              <Text style={s.visLabel}>Public</Text>
+              <Switch
+                value={r.visibility === 'public'}
+                onValueChange={(on) => changeVisibility(r, on ? 'public' : 'private')}
+                disabled={changingId !== null}
+                trackColor={{ true: colors.accent, false: colors.border }}
+                accessibilityLabel={`Make ${r.name} public`}
+              />
+            </View>
+          )}
           <Stats route={r} />
         </View>
       ))
@@ -486,6 +517,8 @@ const s = StyleSheet.create({
   pickName: { fontSize: 15, fontWeight: '600', color: colors.primary },
   // Activities
   activity: { paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  visRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  visLabel: { flex: 1, textAlign: 'right', fontSize: 12, fontWeight: '600', color: colors.muted },
   actName: { fontSize: 22, fontWeight: '800', color: colors.primary },
   date: { fontSize: 11, color: colors.muted },
   stats: { flexDirection: 'row', marginTop: 10 },

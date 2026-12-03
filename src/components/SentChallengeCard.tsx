@@ -8,6 +8,7 @@ import { colors } from '../constants/ghostTheme';
 import { formatMinSec, formatTimeLeft, recipientAvatarNames, recipientNames, timeAgo } from '../services/format';
 import type { SentChallenge } from '../types/challenge';
 import AvatarStack from './AvatarStack';
+import VisibilityPill from './VisibilityPill';
 
 /** The most recent result as a sentence (eg "user1 beat you by 0:02"), or null if nobody raced. */
 function latestResult(c: SentChallenge): string | null {
@@ -50,9 +51,12 @@ export default function SentChallengeCard({ challenge: c, now, onPress }: Props)
     >
       <AvatarStack names={recipientAvatarNames(names)} size={36} />
       <View style={s.body}>
-        <Text style={s.title} numberOfLines={1}>
-          To {recipientNames(names)} {'·'} {c.route.name}
-        </Text>
+        <View style={s.titleRow}>
+          <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>
+            To {recipientNames(names)} {'·'} {c.route.name}
+          </Text>
+          <VisibilityPill visibility={c.route.visibility} />
+        </View>
         <Text style={s.sub} numberOfLines={1}>
           Your time {formatMinSec(c.senderMs)} {'·'} sent {timeAgo(c.createdAt, now)}
         </Text>
@@ -65,6 +69,7 @@ export default function SentChallengeCard({ challenge: c, now, onPress }: Props)
 const s = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
   body: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 14, fontWeight: '700', color: colors.text },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   status: { fontSize: 12, fontWeight: '600', color: colors.accent, marginTop: 4 },

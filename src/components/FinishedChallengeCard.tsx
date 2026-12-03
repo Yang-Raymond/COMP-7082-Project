@@ -10,6 +10,7 @@ import { formatDelta, formatMinSec, recipientAvatarNames, recipientNames } from 
 import type { FinishedChallenge } from '../types/challenge';
 import Avatar from './Avatar';
 import AvatarStack from './AvatarStack';
+import VisibilityPill from './VisibilityPill';
 
 /** Result label colours, from the theme. */
 const RESULT_COLOR = { Won: colors.ahead, Lost: colors.behind, Tied: colors.muted } as const;
@@ -36,9 +37,12 @@ export default function FinishedChallengeCard({ challenge: c, onPress }: Props) 
     >
       {sentByMe ? <AvatarStack names={recipientAvatarNames(c.recipients)} size={36} /> : <Avatar name={c.sender} size={40} />}
       <View style={s.body}>
-        <Text style={s.title} numberOfLines={1}>
-          {who} {'·'} {c.route.name}
-        </Text>
+        <View style={s.titleRow}>
+          <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>
+            {who} {'·'} {c.route.name}
+          </Text>
+          <VisibilityPill visibility={c.route.visibility} />
+        </View>
         <Text style={s.sub} numberOfLines={1}>
           {day(c.finishedAt)} {'·'} {formatMinSec(mineMs)} vs {formatMinSec(otherMs)}
         </Text>
@@ -54,6 +58,7 @@ export default function FinishedChallengeCard({ challenge: c, onPress }: Props) 
 const s = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
   body: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 14, fontWeight: '700', color: colors.text },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   result: { alignItems: 'flex-end' },

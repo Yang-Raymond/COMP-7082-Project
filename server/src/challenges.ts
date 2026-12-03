@@ -184,11 +184,12 @@ challengesRouter.post("/", async (req: Request, res: Response) => {
 });
 
 /** The route fields every list item carries. */
-const routeOut = (r: { route_id: number; route_name: string; distance_m: number; activity: string }) => ({
+const routeOut = (r: { route_id: number; route_name: string; distance_m: number; activity: string; visibility: string }) => ({
   id: String(r.route_id),
   name: r.route_name,
   distanceMeters: r.distance_m,
   activity: r.activity,
+  visibility: r.visibility,
 });
 
 /**
@@ -209,7 +210,7 @@ challengesRouter.get(
     const me = uid(req);
 
     const toRace = await pool.query(
-      `SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity,
+      `SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity, r.visibility,
               u.username AS sender, c.sender_ms,
               ${ms("c.created_at")} AS created_ms, ${ms("c.expires_at")} AS expires_ms
          FROM challenge_recipients cr
@@ -229,7 +230,7 @@ challengesRouter.get(
     );
 
     const sent = await pool.query(
-      `SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity, c.sender_ms,
+      `SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity, r.visibility, c.sender_ms,
               ${ms("c.created_at")} AS created_ms, ${ms("c.expires_at")} AS expires_ms,
               json_agg(json_build_object('username', u.username, 'durationMs', cr.duration_ms, 'racedAt', ${ms("cr.raced_at")})
                        ORDER BY cr.raced_at DESC NULLS LAST, lower(u.username)) AS recipients
@@ -245,7 +246,7 @@ challengesRouter.get(
 
     const finished = await pool.query(
       `SELECT * FROM (
-         SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity,
+         SELECT c.route_id, r.name AS route_name, r.distance_m, r.activity, r.visibility,
                 su.username AS sender, c.sender_id = $1 AS is_sender, c.sender_ms,
                 ${ms("c.created_at")} AS created_ms, ${ms("c.expires_at")} AS expires_ms,
                 (SELECT json_agg(u.username ORDER BY lower(u.username))

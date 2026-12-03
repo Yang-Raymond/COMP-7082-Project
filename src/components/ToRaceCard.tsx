@@ -8,6 +8,7 @@ import { colors } from '../constants/ghostTheme';
 import { formatKm, formatMinSec, formatTimeLeft } from '../services/format';
 import type { ToRaceChallenge } from '../types/challenge';
 import Avatar from './Avatar';
+import VisibilityPill from './VisibilityPill';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -39,9 +40,12 @@ export default function ToRaceCard({ challenge: c, onPress, onStart, now }: Prop
         <View style={s.row}>
           <Avatar name={c.sender} size={40} />
           <View style={s.body}>
-            <Text style={s.title} numberOfLines={1}>
-              {c.sender} {'·'} {c.route.name}
-            </Text>
+            <View style={s.titleRow}>
+              <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>
+                {c.sender} {'·'} {c.route.name}
+              </Text>
+              <VisibilityPill visibility={c.route.visibility} />
+            </View>
             <Text style={s.sub} numberOfLines={1}>{detail}</Text>
           </View>
         </View>
@@ -65,6 +69,7 @@ const s = StyleSheet.create({
   details: { flex: 1, gap: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   body: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 14, fontWeight: '700', color: colors.text },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   start: { height: 36, marginBottom: 2, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

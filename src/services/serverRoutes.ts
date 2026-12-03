@@ -7,6 +7,10 @@ import type { ActivityType, Ghost, RoutePoint, RouteVisibility, SavedRoute } fro
 /** Archives one of your uploaded routes on the server. The server only allows the route's creator to do this. */
 export const archiveRoute = (serverId: string) => authedApi(`/routes/${serverId}/delete`, {});
 
+/** Switches one of your uploaded routes between public and private. The server only allows the route's creator to do this. */
+export const setRouteVisibility = (serverId: string, visibility: RouteVisibility) =>
+  authedApi(`/routes/${serverId}/visibility`, { visibility });
+
 /** A route as GET /routes/:id sends it (see RouteOut in server/src/routes.ts). */
 interface ServerRoute {
   id: string;

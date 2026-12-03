@@ -7,6 +7,7 @@ import { formatKm, formatMinSec } from '../services/format';
 import { distanceUnit } from '../services/units';
 import type { SavedRoute } from '../types/route';
 import Avatar from './Avatar';
+import VisibilityPill from './VisibilityPill';
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
@@ -55,7 +56,10 @@ export default function ChallengeCard({ route: r, mine, info, owner, away, finis
       <View style={s.head}>
         <Avatar name={owner || '?'} size={40} />
         <View style={{ flex: 1 }}>
-          <Text style={s.title} numberOfLines={1}>{title}</Text>
+          <View style={s.titleRow}>
+            <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+            <VisibilityPill visibility={r.visibility} />
+          </View>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>
         </View>
         {expanded ? (
@@ -109,6 +113,7 @@ const s = StyleSheet.create({
   card: { borderRadius: 18, padding: 14, backgroundColor: '#fff', gap: 12, borderWidth: 1, borderColor: colors.border },
   cardOn: { ...shadow, shadowOpacity: 0.1, borderColor: '#fff' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 14, fontWeight: '700', color: colors.text },
   sub: { fontSize: 11, color: colors.muted, marginTop: 1 },
   time: { fontFamily: MONO, fontSize: 16, fontWeight: '700', color: colors.text },
