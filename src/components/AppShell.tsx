@@ -201,6 +201,7 @@ function Shell() {
           requireAuth('Sign in to race this challenge.', () => whenLocationReady(() => setRaceRoute(r)))
         }
         sharedRoutes={sharedRoutes}
+        finishedChallenges={challenges.finished}
         onAddFriends={() => changeTab('friends')}
         onRecord={() => changeTab('record')}
       />

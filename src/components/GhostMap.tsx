@@ -11,6 +11,7 @@ import Mapbox from '@rnmapbox/maps';
 import type { Feature, LineString } from 'geojson';
 import { colors } from '../constants/ghostTheme';
 import { haversineDistance } from '../services/distance';
+import { smoothPath } from '../services/smoothPath';
 import PlacePin from './PlacePin';
 import RoutePin from './RoutePin';
 import GhostMarker from './GhostMarker';
@@ -213,7 +214,7 @@ export default function GhostMap({
     return {
       type: 'Feature',
       properties: {},
-      geometry: { type: 'LineString', coordinates: path!.map((p) => [p.lng, p.lat]) },
+      geometry: { type: 'LineString', coordinates: smoothPath(path!).map((p) => [p.lng, p.lat]) },
     };
   }, [hasPath, path]);
 
@@ -223,7 +224,7 @@ export default function GhostMap({
     return {
       type: 'Feature',
       properties: {},
-      geometry: { type: 'LineString', coordinates: ghostPath!.map((p) => [p.lng, p.lat]) },
+      geometry: { type: 'LineString', coordinates: smoothPath(ghostPath!).map((p) => [p.lng, p.lat]) },
     };
   }, [hasGhostPath, ghostPath]);
 
