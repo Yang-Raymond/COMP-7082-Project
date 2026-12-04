@@ -31,6 +31,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
@@ -41,3 +42,12 @@ example
 # generated native folders
 /ios
 /android
+
+# AI
+.claude/
+AGENTS.md
+CLAUDE.md
+
+!server/ca.pem
+google-services.json
+/keys
