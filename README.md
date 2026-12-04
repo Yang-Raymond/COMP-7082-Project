@@ -15,12 +15,14 @@ Ghost Racer is a GPS-based mobile app for recording runs and bike rides, saving 
 
 The original vision covered a broad mobile route-racing app with ghost races, territory battles, group races, smartwatch support, and other game features. For the MVP, we focused on delivering one complete experience: record and upload a route, challenge a friend, race their ghost, and compare results. Territory battles and group races were deferred to keep the app focused on that core experience, and smartwatch support was set aside so development could concentrate on the mobile app.
 
-The final release adds leaderboards, notifications, and preset challenge expiry options to support the core racing flow. Leaderboards let users compare results on uploaded routes, notifications keep them informed about friend requests and challenges, and expiry options let challenge senders set a time limit. The central idea stayed the same; the final release is a more focused version of it.
+The final release adds leaderboards, notifications, and preset challenge expiry options to support the core racing flow. Leaderboards let users compare results on uploaded routes, notifications keep them informed about friend requests and challenges, and expiry options let challenge senders set a time limit. The central idea and technology stack stayed the same but the final release is a more focused version of it.
 
 ## Known issues and limitations
 
-- The first request after the Render API has been idle may fail while the service starts up. This startup can take about 30 seconds. Wait a minute or two and retry; once the server is awake, requests should work without that delay.
+- The first request after the Render API has been idle may fail while the service starts up. This startup can take about 30 seconds. Wait a minute or two and then retry. once the server is awake requests should work without that delay.
+
 - GPS accuracy can be poor indoors, which may make route tracking erratic. Record and race outdoors for the best GPS signal.
+
 - Only routes uploaded to the server have leaderboards. A route kept locally can still be raced against its saved time, but it will not have a leaderboard.
 
 ## Tech stack
