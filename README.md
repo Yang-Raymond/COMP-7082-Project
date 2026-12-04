@@ -1,6 +1,6 @@
 # Ghost Racer
 
-Ghost Racer is a GPS-based mobile app for recording runs and bike rides, saving routes, and racing against previous performances. Signed-in users can explore public and friends' routes, send challenges, and compare results on leaderboards. Route drafts are stored on the device; accounts and shared features use the Ghost Racer API.
+Ghost Racer is a GPS-based mobile app for recording runs and bike rides, saving routes, and racing against previous performances. Users can explore public and friends' routes, send challenges, and compare results on leaderboards. Route drafts are stored on the device and accounts and shared features use the Ghost Racer API.
 
 ## What the app does
 
@@ -30,7 +30,6 @@ Ghost Racer is a GPS-based mobile app for recording runs and bike rides, saving 
 2. Open the downloaded APK on your Android device. If prompted, allow your browser or file manager to install apps from that source.
 3. Install and open Ghost Racer. Allow location access when prompted. Sign in to use friends, shared routes, and challenges.
 
-An internet connection is required for account and shared features.
 
 ### iOS
 
@@ -49,7 +48,6 @@ To build and install the app directly on an iPhone, use a Mac with Xcode install
 5. Connect and unlock your iPhone, tap **Trust** if prompted, and select it as the run destination in Xcode.
 6. In Xcode, open **Signing & Capabilities**, select an Apple developer team, then press **Run**. The first install may also require enabling Developer Mode on the iPhone.
 
-To use the iOS simulator instead, run `npx expo run:ios` after installing dependencies and configuring `.env`.
 
 ## Tests
 
@@ -64,7 +62,7 @@ docker compose up -d --build --wait db
 docker compose exec -T db createdb -U ghostracer ghostracer_test # once per local database
 ```
 
-Set this line in the existing `server/.env` file. Tests use it for their local test database; leave `DATABASE_URL` unchanged for normal app/server use:
+Set this line in the existing `server/.env` file. Tests use it for their local test database you can leave `DATABASE_URL` unchanged for normal app/server use:
 
 ```env
 TEST_DATABASE_URL=postgres://ghostracer:ghostracer@127.0.0.1:5433/ghostracer_test
@@ -114,7 +112,7 @@ tests/
 
 ### `src/app` files
 
-- `src/app/_layout.tsx` — Root layout; stops any orphaned background location updates and mounts the app shell.
+- `src/app/_layout.tsx` — Root layout stops any orphaned background location updates and mounts the app shell.
 - `src/app/index.tsx` — Expo Router entry route for the app.
 
 ### `src/auth` files
@@ -147,7 +145,7 @@ tests/
 - `src/hooks/useRouteRecorder.ts` — Records GPS points, timing, distance, and elevation, then produces a route draft.
 - `src/hooks/useCurrentPosition.tsx` — Provides current location and location permission state.
 - `src/hooks/useGpsTracking.ts` — Starts and manages GPS tracking for recording and racing.
-- `src/hooks/useChallenges.ts` — Loads the signed-in user's challenge lists and counts.
+- `src/hooks/useChallenges.ts` — Loads the User's challenge lists and counts.
 - `src/hooks/useSharedRoutes.ts` — Loads routes shared by other users.
 - `src/hooks/usePushNotifications.ts` — Registers the device and handles incoming push notifications.
 
@@ -196,7 +194,7 @@ tests/
 - `src/screens/RecordScreen.tsx` records a GPS activity and prepares its route for saving.
 - `src/screens/ChallengesScreen.tsx` and `src/screens/FriendsScreen.tsx` manage shared challenges and social connections.
 - `src/screens/RaceScreen.tsx` compares the live activity with the selected route.
-- `src/services/storage.ts` saves local routes; `src/services/routeSync.ts` uploads routes selected for sharing.
+- `src/services/storage.ts` saves local routes, `src/services/routeSync.ts` uploads routes selected for sharing.
 - `src/services/ghostCompare.ts` calculates the ahead/behind comparison during a race.
 
 ## Main modules
@@ -224,12 +222,6 @@ The authentication layer lives in `src/auth`. Email/password and Google sign-in 
 - `src/screens/RaceScreen.tsx` links the live tracker to the map and ghost progress readout
 - `src/components/GhostMap.tsx` renders the map
 
-## Notes
-
-- Routes can be saved locally; routes a user chooses to share, accounts, friendships, challenges, and leaderboard results are stored through the API.
-- The app requires an account to enter its main signed-in experience. Email/password and Google sign-in are supported.
-- The API uses PostgreSQL with PostGIS. The local database setup is provided through Docker Compose.
-- Map tiles and Google sign-in need the corresponding project configuration values when building from source.
 
 ## Useful commands
 
@@ -244,7 +236,7 @@ npm test
 
 ## CI/CD
 
-GitHub Actions runs tests on pushes and pull requests. On pushes to `Sprint3Dev`, the workflow triggers deployment of the API server to Render. Android and iOS app builds are not currently part of the workflow; the Android APK is shared through GitHub Releases.
+GitHub Actions runs tests on pushes and pull requests. On pushes to `Sprint3Dev`, the workflow triggers deployment of the API server to Render. Android and iOS app builds are not currently part of the workflow however the Android APK is shared through GitHub Releases.
 
 ## License
 
